@@ -1,0 +1,157 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Smart Gallery</string>
+    <string name="app_tagline">Private on-device AI photo gallery</string>
+
+    <!-- Onboarding & permissions -->
+    <string name="onboarding_title">Your photos stay on this device</string>
+    <string name="onboarding_subtitle">Smart Gallery analyzes images entirely on-device. Nothing is uploaded. Faces, objects, text, and places never leave your phone.</string>
+    <string name="onboarding_privacy_title">100% private</string>
+    <string name="onboarding_privacy_body">Embeddings, OCR, and face clusters live in a local Room database. No cloud account is required.</string>
+    <string name="onboarding_ai_title">On-device intelligence</string>
+    <string name="onboarding_ai_body">MobileCLIP2, YOLO11-N, SCRFD, and on-device OCR run locally with thermal-aware WorkManager batches.</string>
+    <string name="onboarding_search_title">Search like you speak</string>
+    <string name="onboarding_search_body">Type “sunset in Zurich last summer” to combine semantic vectors, EXIF dates, GPS, and OCR via Reciprocal Rank Fusion.</string>
+    <string name="permission_title">Allow access to your media</string>
+    <string name="permission_body">Smart Gallery needs permission to read photos and videos so it can index them locally. Location access is used only to read EXIF GPS already stored in your files.</string>
+    <string name="permission_grant">Grant access</string>
+    <string name="permission_continue">Continue</string>
+    <string name="permission_denied_title">Permission required</string>
+    <string name="permission_denied_body">Without media access, Smart Gallery cannot display or index your photos. You can grant access now or later from system settings.</string>
+    <string name="permission_rationale_title">Why we ask</string>
+    <string name="permission_rationale_body">Photos and videos are scanned on this device only. Media location permission lets us group albums by city without using network geocoding services.</string>
+    <string name="permission_permanently_denied_title">Permission blocked</string>
+    <string name="permission_permanently_denied_body">Media access was permanently denied. Open system settings and allow Photos and videos for Smart Gallery.</string>
+    <string name="permission_open_settings">Open settings</string>
+    <string name="permission_not_now">Not now</string>
+    <string name="permission_photos">Photos</string>
+    <string name="permission_videos">Videos</string>
+    <string name="permission_media_location">Media location</string>
+    <string name="get_started">Get started</string>
+    <string name="skip">Skip</string>
+    <string name="next">Next</string>
+
+    <!-- Navigation -->
+    <string name="nav_photos">Photos</string>
+    <string name="nav_categories">Albums</string>
+    <string name="nav_search">Search</string>
+    <string name="nav_settings">Settings</string>
+    <string name="back">Back</string>
+    <string name="close">Close</string>
+
+    <!-- Search -->
+    <string name="search_placeholder">Search photos, places, people, text…</string>
+    <string name="search_hint">Try “beach”, “receipt”, or “June 2025”</string>
+    <string name="search_clear">Clear search</string>
+    <string name="search_voice">Voice search</string>
+    <string name="search_no_results">No photos match “%1$s”</string>
+    <string name="search_no_results_hint">Try a broader phrase, a date, a city, or text printed on a document.</string>
+    <string name="search_recent">Recent searches</string>
+    <string name="search_suggestions">Suggestions</string>
+    <string name="search_filter_all">All</string>
+    <string name="search_filter_photos">Photos</string>
+    <string name="search_filter_videos">Videos</string>
+    <string name="search_filter_documents">Documents</string>
+    <string name="search_filter_people">People</string>
+    <string name="search_filter_places">Places</string>
+    <string name="search_results_count">%1$d results</string>
+
+    <!-- Indexing / processing -->
+    <string name="indexing_title">Indexing your library</string>
+    <string name="indexing_progress">Indexing: %1$d/%2$d photos processed (%3$d%%)</string>
+    <string name="indexing_complete">Library indexed</string>
+    <string name="indexing_paused_thermal">Paused — device is warm</string>
+    <string name="indexing_paused_battery">Paused — battery is low</string>
+    <string name="indexing_paused_storage">Paused — storage is low</string>
+    <string name="indexing_idle">Ready</string>
+    <string name="indexing_unlock_ready">First 100 photos are ready — keep browsing while we finish the rest.</string>
+    <string name="indexing_remaining">%1$d remaining in background</string>
+    <string name="unanalyzed_badge">Unanalyzed</string>
+    <string name="processing_badge">Processing</string>
+    <string name="failed_badge">Failed</string>
+    <string name="indexed_badge">Indexed</string>
+    <string name="dismiss">Dismiss</string>
+
+    <!-- Dates -->
+    <string name="date_today">Today</string>
+    <string name="date_yesterday">Yesterday</string>
+    <string name="date_this_week">This week</string>
+    <string name="date_last_week">Last week</string>
+    <string name="date_this_month">This month</string>
+    <string name="date_unknown">Unknown date</string>
+
+    <!-- Categories -->
+    <string name="categories_title">Smart albums</string>
+    <string name="categories_people">People &amp; faces</string>
+    <string name="categories_objects">Objects &amp; scenes</string>
+    <string name="categories_documents">Documents &amp; receipts</string>
+    <string name="categories_places">Places</string>
+    <string name="categories_events">Timeline &amp; events</string>
+    <string name="categories_see_all">See all</string>
+    <string name="categories_empty">Categories appear after the first photos are indexed.</string>
+    <string name="category_vehicles">Vehicles</string>
+    <string name="category_animals">Animals &amp; pets</string>
+    <string name="category_food">Food</string>
+    <string name="category_architecture">Architecture</string>
+    <string name="category_nature">Nature</string>
+    <string name="category_screenshots">Screenshots</string>
+    <string name="category_documents">Documents</string>
+    <string name="category_receipts">Receipts</string>
+    <string name="category_memes">Memes</string>
+    <string name="category_people">People</string>
+    <string name="category_unknown_person">Person %1$d</string>
+    <string name="category_unnamed_person">Unnamed person</string>
+    <string name="category_item_count">%1$d items</string>
+    <string name="rename_person">Name this person</string>
+    <string name="rename_person_hint">Name</string>
+    <string name="save">Save</string>
+    <string name="cancel">Cancel</string>
+    <string name="unknown_place">Unknown place</string>
+    <string name="event_weekend">Weekend</string>
+    <string name="event_trip">Trip</string>
+    <string name="event_seasonal">Seasonal</string>
+
+    <!-- Detail -->
+    <string name="detail_info">Info</string>
+    <string name="detail_exif">EXIF metadata</string>
+    <string name="detail_ai">AI insights</string>
+    <string name="detail_camera">Camera</string>
+    <string name="detail_iso">ISO</string>
+    <string name="detail_shutter">Shutter</string>
+    <string name="detail_aperture">Aperture</string>
+    <string name="detail_resolution">Resolution</string>
+    <string name="detail_file_size">File size</string>
+    <string name="detail_timestamp">Taken</string>
+    <string name="detail_gps">Location</string>
+    <string name="detail_path">Path</string>
+    <string name="detail_mime">Type</string>
+    <string name="detail_objects">Detected objects</string>
+    <string name="detail_faces">Faces</string>
+    <string name="detail_ocr">Extracted text</string>
+    <string name="detail_tags">Tags</string>
+    <string name="detail_no_exif">No EXIF data available</string>
+    <string name="detail_no_ai">This photo has not been analyzed yet.</string>
+    <string name="detail_confidence">%1$d%%</string>
+    <string name="detail_share">Share</string>
+    <string name="detail_open_map">Open in maps</string>
+    <string name="not_available">—</string>
+
+    <!-- Settings / empty / errors -->
+    <string name="empty_library_title">No photos yet</string>
+    <string name="empty_library_body">Photos stored on this device will appear here after you grant media access.</string>
+    <string name="retry">Retry</string>
+    <string name="error_generic">Something went wrong</string>
+    <string name="error_scan">Could not scan the media library</string>
+    <string name="content_desc_photo">Photo</string>
+    <string name="content_desc_thumbnail">Photo thumbnail</string>
+    <string name="content_desc_person">Person cluster</string>
+    <string name="content_desc_search">Search</string>
+    <string name="content_desc_clear">Clear</string>
+    <string name="content_desc_back">Navigate back</string>
+    <string name="content_desc_zoom">Pinch to zoom</string>
+    <string name="settings_title">Settings</string>
+    <string name="settings_privacy">All analysis stays on this device. Models never send pixels off-device.</string>
+    <string name="settings_reindex">Re-index library</string>
+    <string name="settings_reindex_body">Scan MediaStore again and re-run pending inference.</string>
+    <string name="cd_bottom_nav">Primary</string>
+</resources>

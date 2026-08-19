@@ -1,0 +1,8 @@
+# Place INT8 ONNX models here:
+#   mobileclip2_s0_image.onnx
+#   mobileclip2_s0_text.onnx
+#   yolo11n_int8.onnx
+#   scrfd_500m_bnkps.onnx
+#   mobilefacenet_arcface.onnx
+# The inference engines load these files when present and fall back to
+# a deterministic on-device perceptual embedder otherwise.

@@ -1,0 +1,232 @@
+package com.smartgallery.app.core.ai
+
+import android.graphics.Bitmap
+import ai.onnxruntime.OnnxTensor
+import ai.onnxruntime.OrtSession
+import com.smartgallery.app.core.database.util.VectorMath
+import java.nio.FloatBuffer
+import java.nio.LongBuffer
+import javax.inject.Inject
+import javax.inject.Singleton
+import kotlin.math.cos
+import kotlin.math.ln
+import kotlin.math.sin
+
+@Singleton
+class MobileClipEmbedder @Inject constructor(
+    private val preprocessor: ImagePreprocessor,
+    private val loader: OnnxModelLoader
+) {
+    private val imageSession: OrtSession? = loader.createSession(OnnxModelLoader.MOBILECLIP_IMAGE)
+    private val textSession: OrtSession? = loader.createSession(OnnxModelLoader.MOBILECLIP_TEXT)
+
+    val isOnnxImageReady: Boolean get() = imageSession != null
+    val isOnnxTextReady: Boolean get() = textSession != null
+
+    @Synchronized
+    fun embedImage(bitmap: Bitmap): FloatArray {
+        val software = preprocessor.softwareCopy(bitmap)
+        val cropped = preprocessor.centerCrop(software, IMAGE_SIZE)
+        return try {
+            val session = imageSession
+            if (session != null) {
+                runImageOnnx(session, cropped)
+            } else {
+                perceptualEmbedding(cropped)
+            }
+        } finally {
+            if (cropped !== software && cropped !== bitmap) cropped.recycle()
+        }
+    }
+
+    @Synchronized
+    fun embedText(query: String): FloatArray {
+        val normalized = query.trim().lowercase()
+        val session = textSession
+        return if (session != null) {
+            runTextOnnx(session, normalized)
+        } else {
+            hashedTextEmbedding(normalized)
+        }
+    }
+
+    private fun runImageOnnx(session: OrtSession, bitmap: Bitmap): FloatArray {
+        val buffer = preprocessor.toNchwFloatBuffer(
+            bitmap = bitmap,
+            mean = ImagePreprocessor.CLIP_MEAN,
+            std = ImagePreprocessor.CLIP_STD
+        )
+        val shape = longArrayOf(1, 3, IMAGE_SIZE.toLong(), IMAGE_SIZE.toLong())
+        OnnxTensor.createTensor(loader.environment, buffer, shape).use { tensor ->
+            val inputs = mapOf(loader.firstInputName(session) to tensor)
+            session.run(inputs).use { result ->
+                return extractEmbedding(result)
+            }
+        }
+    }
+
+    private fun runTextOnnx(session: OrtSession, text: String): FloatArray {
+        val tokens = tokenize(text)
+        val tokenBuffer = LongBuffer.allocate(CONTEXT_LENGTH)
+        for (i in 0 until CONTEXT_LENGTH) {
+            tokenBuffer.put(tokens[i])
+        }
+        tokenBuffer.rewind()
+        val shape = longArrayOf(1, CONTEXT_LENGTH.toLong())
+        OnnxTensor.createTensor(loader.environment, tokenBuffer, shape).use { tensor ->
+            val inputs = mapOf(loader.firstInputName(session) to tensor)
+            session.run(inputs).use { result ->
+                return extractEmbedding(result)
+            }
+        }
+    }
+
+    private fun extractEmbedding(result: OrtSession.Result): FloatArray {
+        val value = result.get(0).value
+        val raw = when (value) {
+            is Array<*> -> {
+                val first = value.firstOrNull()
+                when (first) {
+                    is FloatArray -> first
+                    else -> floatArrayOf()
+                }
+            }
+            is FloatArray -> value
+            else -> floatArrayOf()
+        }
+        val padded = FloatArray(VectorMath.EMBEDDING_DIM)
+        val copy = minOf(raw.size, padded.size)
+        System.arraycopy(raw, 0, padded, 0, copy)
+        return VectorMath.l2NormalizeInPlace(padded)
+    }
+
+    private fun tokenize(text: String): LongArray {
+        val tokens = LongArray(CONTEXT_LENGTH)
+        tokens[0] = BOS
+        val words = text.split(Regex("\\s+")).filter { it.isNotBlank() }
+        var cursor = 1
+        for (word in words) {
+            if (cursor >= CONTEXT_LENGTH - 1) break
+            tokens[cursor++] = (word.hashCode().toLong() and 0x7fff) % VOCAB
+        }
+        tokens[minOf(cursor, CONTEXT_LENGTH - 1)] = EOS
+        return tokens
+    }
+
+    fun perceptualEmbedding(bitmap: Bitmap): FloatArray {
+        val size = 32
+        val scaled = Bitmap.createScaledBitmap(bitmap, size, size, true)
+        val pixels = IntArray(size * size)
+        scaled.getPixels(pixels, 0, size, 0, 0, size, size)
+        if (scaled !== bitmap) scaled.recycle()
+        val vector = FloatArray(VectorMath.EMBEDDING_DIM)
+        val histBins = 32
+        for (pixel in pixels) {
+            val r = (pixel shr 16) and 0xFF
+            val g = (pixel shr 8) and 0xFF
+            val b = pixel and 0xFF
+            vector[r * histBins / 256] += 1f
+            vector[histBins + g * histBins / 256] += 1f
+            vector[histBins * 2 + b * histBins / 256] += 1f
+            val y = (0.299f * r + 0.587f * g + 0.114f * b)
+            vector[histBins * 3 + (y.toInt().coerceIn(0, 255) * histBins / 256)] += 1f
+        }
+        var edge = 0f
+        for (row in 0 until size) {
+            for (col in 0 until size) {
+                val idx = row * size + col
+                val y = luminance(pixels[idx])
+                if (col + 1 < size) edge += kotlin.math.abs(y - luminance(pixels[idx + 1]))
+                if (row + 1 < size) edge += kotlin.math.abs(y - luminance(pixels[idx + size]))
+            }
+        }
+        vector[128] = edge / (size * size)
+        vector[129] = pixels.size.toFloat()
+        for (i in 0 until size) {
+            var rowSum = 0f
+            var colSum = 0f
+            for (j in 0 until size) {
+                rowSum += luminance(pixels[i * size + j])
+                colSum += luminance(pixels[j * size + i])
+            }
+            vector[130 + i] = rowSum / size / 255f
+            vector[162 + i] = colSum / size / 255f
+        }
+        var i = 200
+        for (u in 0 until 8) {
+            for (v in 0 until 8) {
+                var acc = 0.0
+                for (y in 0 until size) {
+                    for (x in 0 until size) {
+                        val lum = luminance(pixels[y * size + x]) / 255.0
+                        acc += lum *
+                            cos(((2 * x + 1) * u * Math.PI) / (2.0 * size)) *
+                            cos(((2 * y + 1) * v * Math.PI) / (2.0 * size))
+                    }
+                }
+                if (i < vector.size) {
+                    vector[i++] = acc.toFloat()
+                }
+            }
+        }
+        return VectorMath.l2NormalizeInPlace(vector)
+    }
+
+    fun hashedTextEmbedding(text: String): FloatArray {
+        val vector = FloatArray(VectorMath.EMBEDDING_DIM)
+        if (text.isBlank()) return vector
+        val tokens = text.lowercase().split(Regex("[^\\p{L}\\p{N}]+")).filter { it.isNotEmpty() }
+        for ((index, token) in tokens.withIndex()) {
+            val h1 = token.hashCode()
+            val h2 = token.reversed().hashCode()
+            val slot = (h1 ushr 1) % VectorMath.EMBEDDING_DIM
+            vector[slot] += 1f
+            val phase = ((h2 and 0xFFFF) / 65535f) * (Math.PI * 2).toFloat()
+            val harmonic = ((index + 1) * 17) % VectorMath.EMBEDDING_DIM
+            vector[harmonic] += sin(phase)
+            val harmonic2 = ((index + 3) * 29) % VectorMath.EMBEDDING_DIM
+            vector[harmonic2] += cos(phase)
+        }
+        for (syn in expandSynonyms(text)) {
+            val slot = (syn.hashCode() ushr 1) % VectorMath.EMBEDDING_DIM
+            vector[slot] += 0.6f
+        }
+        return VectorMath.l2NormalizeInPlace(vector)
+    }
+
+    private fun expandSynonyms(text: String): List<String> {
+        val map = mapOf(
+            "dog" to listOf("puppy", "canine", "pet"),
+            "cat" to listOf("kitten", "feline", "pet"),
+            "car" to listOf("vehicle", "automobile"),
+            "beach" to listOf("sea", "ocean", "sand"),
+            "receipt" to listOf("invoice", "bill", "document"),
+            "screenshot" to listOf("screen", "capture"),
+            "food" to listOf("meal", "dinner", "restaurant"),
+            "sunset" to listOf("dusk", "sky", "sun")
+        )
+        val out = ArrayList<String>()
+        for ((key, values) in map) {
+            if (text.contains(key)) out += values
+            for (value in values) {
+                if (text.contains(value)) out += key
+            }
+        }
+        return out
+    }
+
+    private fun luminance(pixel: Int): Float {
+        val r = (pixel shr 16) and 0xFF
+        val g = (pixel shr 8) and 0xFF
+        val b = pixel and 0xFF
+        return 0.299f * r + 0.587f * g + 0.114f * b
+    }
+
+    companion object {
+        const val IMAGE_SIZE = 256
+        const val CONTEXT_LENGTH = 77
+        const val VOCAB = 49408L
+        const val BOS = 49406L
+        const val EOS = 49407L
+    }
+}
