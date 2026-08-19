@@ -4,7 +4,6 @@ import com.smartgallery.app.core.database.MediaMappers
 import com.smartgallery.app.core.database.dao.CategorySignal
 import com.smartgallery.app.core.model.CategoryBucket
 import com.smartgallery.app.core.model.CategoryKind
-import java.time.ZoneId
 import javax.inject.Inject
 import javax.inject.Singleton
 

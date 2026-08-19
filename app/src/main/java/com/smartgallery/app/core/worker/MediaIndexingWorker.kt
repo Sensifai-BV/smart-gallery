@@ -157,6 +157,14 @@ class MediaIndexingWorker @AssistedInject constructor(
 
             val embedding = VectorMath.bytesToFloatArray(entity.embedding) ?: continue
             val uri = Uri.parse(entity.uriString)
+            val objects = dao.getObjectsForMedia(entity.id).map { 
+                com.smartgallery.app.core.model.DetectedObject(it.label, it.confidence, it.xMin, it.yMin, it.xMax, it.yMax)
+            }
+            val existingObservations = dao.getObservationsForMedia(entity.id)
+            val faceModels = existingObservations.map { 
+                com.smartgallery.app.core.model.DetectedFace(it.clusterId, null, it.confidence, it.left, it.top, it.right, it.bottom)
+            }
+
             val signals = TaxonomySignals(
                 uri = uri,
                 relativePath = entity.relativePath,
@@ -170,15 +178,12 @@ class MediaIndexingWorker @AssistedInject constructor(
                 height = entity.height,
                 embedding = embedding,
                 ocrText = entity.ocrText,
-                yoloLabels = emptyList(), // Not stored separately but could be parsed from tags
-                faceCount = 0, // Heuristic or fetch from dao
+                yoloLabels = objects.map { it.label },
+                faceCount = faceModels.size,
                 isVideo = entity.kind == MediaKind.VIDEO
             )
-
-            val objects = dao.getObjectsForMedia(entity.id).map { 
-                com.smartgallery.app.core.model.DetectedObject(it.label, it.confidence, it.xMin, it.yMin, it.xMax, it.yMax)
-            }
-            val taxonomy = indexer.index(signals, objects)
+            
+            val taxonomy = indexer.index(signals, objects, faceModels)
             val staticCategories = taxonomy.staticAlbums
 
             dao.updateInference(
@@ -188,9 +193,9 @@ class MediaIndexingWorker @AssistedInject constructor(
                 primaryScore = taxonomy.primaryScore,
                 staticCategoriesJson = MediaMappers.encodeStringList(staticCategories),
                 usefulnessJson = MediaMappers.encodeUsefulness(taxonomy.usefulness),
-                phash = null,
-                qualityScore = 0f,
-                modelVersions = "v2",
+                phash = entity.phash,
+                qualityScore = entity.qualityScore,
+                modelVersions = "v3",
                 ocrText = entity.ocrText,
                 embedding = entity.embedding,
                 failureReason = null,
@@ -206,6 +211,26 @@ class MediaIndexingWorker @AssistedInject constructor(
                 latitude = entity.latitude,
                 longitude = entity.longitude
             )
+
+            // Update objects if they were filtered/changed by the new logic
+            val objectEntities = taxonomy.filteredObjects.map { obj ->
+                ObjectEntity(
+                    assetId = entity.id,
+                    label = obj.label,
+                    confidence = obj.confidence,
+                    xMin = obj.left,
+                    yMin = obj.top,
+                    xMax = obj.right,
+                    yMax = obj.bottom,
+                    area = (obj.right - obj.left) * (obj.bottom - obj.top),
+                    source = "yolo"
+                )
+            }
+            val tagEntities = taxonomy.tags.map { (tag, conf) ->
+                TagEntity(assetId = entity.id, tagName = tag, confidence = conf, source = "clip")
+            }
+            val existingFaces = dao.getObservationsForMedia(entity.id)
+            dao.replaceAuxiliaryData(entity.id, existingFaces, objectEntities, tagEntities)
             
             if (i % 10 == 0) {
                 persistProgress(isRunning = true, force = true)
@@ -281,7 +306,9 @@ class MediaIndexingWorker @AssistedInject constructor(
                         finalObjects = frameObjects.groupBy { it.label }
                             .map { (_, list) -> list.maxBy { it.confidence } }
                         
-                        val faceResults = processFaces(entity.id, entity.uriString, frameFaces)
+                        val isScreenshot = scanner.isScreenshotPath(entity.relativePath)
+                        val screenBoxes = finalObjects.filter { it.label in listOf("tv", "laptop", "cell phone") }
+                        val faceResults = processFaces(entity.id, entity.uriString, frameFaces, screenBoxes, isScreenshot)
                         finalFaces = faceResults.first
                         observations = faceResults.second
                     } else {
@@ -301,7 +328,9 @@ class MediaIndexingWorker @AssistedInject constructor(
                     ocrText = ocrRes.text
                     finalObjects = detector.detect(bitmap)
                     val faceCrops = faces.analyze(bitmap)
-                    val faceResults = processFaces(entity.id, entity.uriString, faceCrops)
+                    val isScreenshot = scanner.isScreenshotPath(entity.relativePath)
+                    val screenBoxes = finalObjects.filter { it.label in listOf("tv", "laptop", "cell phone") }
+                    val faceResults = processFaces(entity.id, entity.uriString, faceCrops, screenBoxes, isScreenshot)
                     finalFaces = faceResults.first
                     observations = faceResults.second
                     bitmap.recycle()
@@ -331,7 +360,7 @@ class MediaIndexingWorker @AssistedInject constructor(
                     secondEmbedding = secondEmbedding
                 )
                 
-                val taxonomy = indexer.index(signals, finalObjects)
+                val taxonomy = indexer.index(signals, finalObjects, finalFaces)
                 
                 dao.updateInference(
                     id = id,
@@ -342,7 +371,7 @@ class MediaIndexingWorker @AssistedInject constructor(
                     usefulnessJson = MediaMappers.encodeUsefulness(taxonomy.usefulness),
                     phash = null,
                     qualityScore = 0f,
-                    modelVersions = "v2",
+                    modelVersions = "v3", // Bump version for veto logic
                     ocrText = ocrText,
                     embedding = VectorMath.floatArrayToBytes(finalEmbedding),
                     failureReason = null,
@@ -359,7 +388,7 @@ class MediaIndexingWorker @AssistedInject constructor(
                     longitude = exif.gps?.longitude ?: entity.longitude
                 )
 
-                val objectEntities = finalObjects.map { obj ->
+                val objectEntities = taxonomy.filteredObjects.map { obj ->
                     ObjectEntity(
                         assetId = id,
                         label = obj.label,
@@ -413,7 +442,9 @@ class MediaIndexingWorker @AssistedInject constructor(
     private suspend fun processFaces(
         mediaId: Long,
         uriString: String,
-        crops: List<FaceCrop>
+        crops: List<FaceCrop>,
+        screenBoxes: List<DetectedObject> = emptyList(),
+        isScreenshot: Boolean = false
     ): Pair<List<DetectedFace>, List<FaceObservationEntity>> {
         if (crops.isEmpty()) return Pair(emptyList(), emptyList())
         val existingClusters = dao.getClusters().mapNotNull { cluster ->
@@ -425,6 +456,16 @@ class MediaIndexingWorker @AssistedInject constructor(
         val observations = ArrayList<FaceObservationEntity>(crops.size)
         for (index in crops.indices) {
             val crop = crops[index]
+            val face = crop.face
+            
+            // Check face-in-screen penalty (Section 3.6) and tiny avatar in screenshots (V6)
+            val inScreen = screenBoxes.any { screen ->
+                face.left >= (screen.left - 0.05f) && face.right <= (screen.right + 0.05f) &&
+                face.top >= (screen.top - 0.05f) && face.bottom <= (screen.bottom + 0.05f)
+            }
+            val isTinyAvatar = isScreenshot && ((face.right - face.left) * (face.bottom - face.top) < 0.02f)
+            val shouldDismiss = inScreen || isTinyAvatar
+
             var clusterId = assignedIds[index]
             if (clusterId == null) {
                 clusterId = dao.insertCluster(
@@ -433,6 +474,7 @@ class MediaIndexingWorker @AssistedInject constructor(
                         coverUriString = uriString,
                         memberCount = 1,
                         centroid = VectorMath.floatArrayToBytes(crop.embedding),
+                        dismissed = if (shouldDismiss) 1 else 0,
                         updatedAtEpochMs = System.currentTimeMillis()
                     )
                 )

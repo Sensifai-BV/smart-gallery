@@ -16,7 +16,8 @@ import com.smartgallery.app.core.model.ProcessingStatus
         Index(value = ["city"]),
         Index(value = ["country"]),
         Index(value = ["kind"]),
-        Index(value = ["mime_type"])
+        Index(value = ["mime_type"]),
+        Index(value = ["people_group_label"])
     ]
 )
 data class MediaEntity(
@@ -79,6 +80,8 @@ data class MediaEntity(
     val primaryScore: Float = 0f,
     @ColumnInfo(name = "static_categories_json")
     val staticCategoriesJson: String,
+    @ColumnInfo(name = "people_group_label")
+    val peopleGroupLabel: String? = null,
     @ColumnInfo(name = "usefulness_json")
     val usefulnessJson: String,
     @ColumnInfo(name = "phash")

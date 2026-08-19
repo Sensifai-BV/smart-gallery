@@ -25,7 +25,7 @@ import com.smartgallery.app.core.database.entity.TagEntity
         ObjectEntity::class,
         TagEntity::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = true
 )
 @TypeConverters(Converters::class)

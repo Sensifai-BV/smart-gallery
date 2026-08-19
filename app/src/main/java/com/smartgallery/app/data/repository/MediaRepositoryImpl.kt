@@ -31,7 +31,8 @@ class MediaRepositoryImpl @Inject constructor(
     private val scanner: MediaStoreScanner,
     private val searchEngine: HybridSearchEngine,
     private val classifier: SmartCategoryClassifier,
-    private val scheduler: IndexingScheduler
+    private val scheduler: IndexingScheduler,
+    private val preferences: com.smartgallery.app.data.preferences.UserPreferences
 ) : MediaRepository {
 
     override fun observeMedia(): Flow<List<MediaItem>> {
@@ -56,8 +57,10 @@ class MediaRepositoryImpl @Inject constructor(
             dao.observeById(id),
             kotlinx.coroutines.flow.flow { emit(dao.getObjectsForMedia(id)) },
             kotlinx.coroutines.flow.flow { emit(dao.getTagsForMedia(id)) },
-            kotlinx.coroutines.flow.flow { emit(dao.getObservationsForMedia(id)) }
-        ) { entity, objects, tags, observations ->
+            kotlinx.coroutines.flow.flow { emit(dao.getObservationsForMedia(id)) },
+            dao.observeClusters()
+        ) { entity, objects, tags, observations, clusters ->
+            val clusterMap = clusters.associate { it.id to it.displayName }
             entity?.let {
                 MediaMappers.toDomain(
                     it,
@@ -66,7 +69,7 @@ class MediaRepositoryImpl @Inject constructor(
                     faces = observations.map { f -> 
                         com.smartgallery.app.core.model.DetectedFace(
                             clusterId = f.clusterId,
-                            displayName = null, // We might need to fetch cluster name
+                            displayName = f.clusterId?.let { cid -> clusterMap[cid] },
                             confidence = f.confidence,
                             left = f.left,
                             top = f.top,
@@ -105,6 +108,12 @@ class MediaRepositoryImpl @Inject constructor(
         return dao.observeClusters().map { list -> list.map(MediaMappers::toCluster) }
     }
 
+    override fun observeUnnamedUndismissedClusters(): Flow<List<FaceCluster>> {
+        return dao.observeUnnamedUndismissedClusters().map { list -> list.map(MediaMappers::toCluster) }
+    }
+
+    override fun observeSkippedClusterIds(): Flow<Set<Long>> = preferences.skippedFaceClusters
+
     override fun observeMediaForCluster(clusterId: Long): Flow<List<MediaItem>> {
         return dao.observeMediaForCluster(clusterId).map { list -> list.map(MediaMappers::toDomain) }
     }
@@ -115,6 +124,10 @@ class MediaRepositoryImpl @Inject constructor(
 
     override fun observeByPrimaryKey(key: String): Flow<List<MediaItem>> {
         return dao.observeByPrimaryKey(key).map { list -> list.map(MediaMappers::toDomain) }
+    }
+
+    override fun observeByKeyOrCategory(key: String): Flow<List<MediaItem>> {
+        return dao.observeByKeyOrCategory(key).map { list -> list.map(MediaMappers::toDomain) }
     }
 
     override fun observeDocuments(): Flow<List<MediaItem>> {
@@ -135,12 +148,47 @@ class MediaRepositoryImpl @Inject constructor(
         return dao.observeCategorySignals().map { classifier.keys(it) }
     }
 
+    override fun observeGroupBuckets(): Flow<List<CategoryBucket>> {
+        return dao.observeAll().map { mediaList ->
+            mediaList.filter { !it.peopleGroupLabel.isNullOrBlank() }
+                .groupBy { it.peopleGroupLabel!! }
+                .map { (groupLabel, items) ->
+                    CategoryBucket(
+                        key = "group:$groupLabel",
+                        titleResHint = groupLabel,
+                        localizedTitle = groupLabel,
+                        itemCount = items.size,
+                        coverUriString = items.first().uriString,
+                        kind = com.smartgallery.app.core.model.CategoryKind.GROUPS
+                    )
+                }
+        }
+    }
+
+    override fun observePeopleGroupLabels(): Flow<List<String>> = dao.observePeopleGroupLabels()
+
+    override fun observeByPeopleGroup(label: String): Flow<List<MediaItem>> {
+        return dao.observeByPeopleGroup(label).map { list -> list.map(MediaMappers::toDomain) }
+    }
+
     override suspend fun search(query: String, filters: SearchFilters): SearchResult {
         return searchEngine.search(query, filters)
     }
 
     override suspend fun renamePerson(clusterId: Long, name: String) {
         dao.renameCluster(clusterId, name.trim())
+    }
+
+    override suspend fun dismissCluster(clusterId: Long) {
+        dao.dismissCluster(clusterId)
+    }
+
+    override suspend fun skipCluster(clusterId: Long) {
+        preferences.skipFaceCluster(clusterId)
+    }
+
+    override suspend fun updatePeopleGroupLabel(mediaId: Long, label: String?) {
+        dao.updatePeopleGroupLabel(mediaId, label?.trim()?.takeIf { it.isNotEmpty() })
     }
 
     override suspend fun startIndexing(force: Boolean) {

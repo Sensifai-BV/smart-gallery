@@ -62,6 +62,7 @@ object MediaMappers {
             primaryKey = entity.primaryKey,
             primaryScore = entity.primaryScore,
             staticCategories = decodeStringList(entity.staticCategoriesJson),
+            peopleGroupLabel = entity.peopleGroupLabel,
             usefulness = decodeUsefulness(entity.usefulnessJson),
             qualityScore = entity.qualityScore,
             tags = tags,
@@ -94,6 +95,7 @@ object MediaMappers {
             primaryKey = item.primaryKey,
             primaryScore = 0f,
             staticCategories = emptyList(),
+            peopleGroupLabel = null,
             usefulness = emptyMap(),
             qualityScore = 0f,
             tags = emptyList(),
@@ -111,7 +113,8 @@ object MediaMappers {
             displayName = entity.displayName,
             coverUriString = entity.coverUriString,
             memberCount = entity.memberCount,
-            centroid = VectorMath.bytesToFloatArray(entity.centroid)
+            centroid = VectorMath.bytesToFloatArray(entity.centroid),
+            dismissed = entity.dismissed != 0
         )
     }
 

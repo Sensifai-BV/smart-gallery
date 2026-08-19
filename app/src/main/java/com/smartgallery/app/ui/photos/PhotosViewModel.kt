@@ -102,6 +102,22 @@ class PhotosViewModel @Inject constructor(
             }
         }
 
+    val unnamedCluster: StateFlow<com.smartgallery.app.core.model.FaceCluster?> = combine(
+        repository.observeUnnamedUndismissedClusters(),
+        repository.observeSkippedClusterIds(),
+        indexingProgress
+    ) { unnamedList, skippedIds, progress ->
+        if (progress.unlocked) {
+            unnamedList.firstOrNull { it.id !in skippedIds }
+        } else {
+            null
+        }
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = null
+    )
+
     val state: StateFlow<PhotosUiState> = combine(
         query,
         searchActive,
@@ -147,5 +163,17 @@ class PhotosViewModel @Inject constructor(
 
     fun retryIndexing() {
         viewModelScope.launch { repository.startIndexing(force = true) }
+    }
+
+    fun savePersonName(clusterId: Long, name: String) {
+        viewModelScope.launch { repository.renamePerson(clusterId, name) }
+    }
+
+    fun skipPerson(clusterId: Long) {
+        viewModelScope.launch { repository.skipCluster(clusterId) }
+    }
+
+    fun dismissPerson(clusterId: Long) {
+        viewModelScope.launch { repository.dismissCluster(clusterId) }
     }
 }

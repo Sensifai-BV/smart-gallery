@@ -24,5 +24,7 @@ data class MediaFtsEntity(
     @ColumnInfo(name = "country")
     val country: String?,
     @ColumnInfo(name = "camera_model")
-    val cameraModel: String?
+    val cameraModel: String?,
+    @ColumnInfo(name = "people_group_label")
+    val peopleGroupLabel: String?
 )

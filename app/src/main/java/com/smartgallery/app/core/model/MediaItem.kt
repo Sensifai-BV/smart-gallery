@@ -104,6 +104,7 @@ data class MediaItem(
     val primaryKey: String?,
     val primaryScore: Float,
     val staticCategories: List<String>,
+    val peopleGroupLabel: String? = null,
     val usefulness: Map<String, Float>,
     val qualityScore: Float,
     val tags: List<String>,
@@ -141,6 +142,7 @@ data class MediaItem(
             exif == other.exif &&
             primaryKey == other.primaryKey &&
             staticCategories == other.staticCategories &&
+            peopleGroupLabel == other.peopleGroupLabel &&
             tags == other.tags &&
             detectedObjects == other.detectedObjects &&
             detectedFaces == other.detectedFaces &&
@@ -189,7 +191,8 @@ data class FaceCluster(
     val displayName: String?,
     val coverUriString: String?,
     val memberCount: Int,
-    val centroid: FloatArray?
+    val centroid: FloatArray?,
+    val dismissed: Boolean = false
 ) {
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
@@ -197,7 +200,8 @@ data class FaceCluster(
         return id == other.id &&
             displayName == other.displayName &&
             coverUriString == other.coverUriString &&
-            memberCount == other.memberCount
+            memberCount == other.memberCount &&
+            dismissed == other.dismissed
     }
 
     override fun hashCode(): Int {
@@ -223,19 +227,9 @@ enum class CategoryKind {
     OBJECTS,
     DOCUMENTS,
     PLACES,
-    EVENTS
+    GROUPS,
+    KEYS
 }
-
-@Immutable
-data class TimelineEvent(
-    val id: String,
-    val title: String,
-    val startEpochMs: Long,
-    val endEpochMs: Long,
-    val itemCount: Int,
-    val coverUriString: String?,
-    val city: String?
-)
 
 @Immutable
 data class SearchFilters(

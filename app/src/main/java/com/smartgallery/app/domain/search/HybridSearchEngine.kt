@@ -6,6 +6,7 @@ import com.smartgallery.app.core.database.dao.MediaDao
 import com.smartgallery.app.core.database.entity.MediaEntity
 import com.smartgallery.app.core.database.util.VectorMath
 import com.smartgallery.app.core.model.MediaItem
+import com.smartgallery.app.core.model.ProcessingStatus
 import com.smartgallery.app.core.model.SearchFilters
 import com.smartgallery.app.core.model.SearchResult
 import javax.inject.Inject
@@ -62,9 +63,37 @@ class HybridSearchEngine @Inject constructor(
             dao.getIndexedWithEmbeddings(merged.fromEpochMs, merged.toEpochMs, merged.city, merged.country)
         }
         
-        // Boost primary key matches
-        val boostedPool = if (parsed.boostKeys.isNotEmpty()) {
-            vectorPool.sortedByDescending { if (it.primaryKey in parsed.boostKeys) 1f else 0f }
+        // 1. Person name boost (Exact match with user-named cluster)
+        val clusters = dao.getClusters()
+        val matchingCluster = clusters.find { 
+            !it.displayName.isNullOrBlank() && 
+            (rawQuery.contains(it.displayName, ignoreCase = true) || residual.contains(it.displayName, ignoreCase = true))
+        }
+        val personBoostIds = if (matchingCluster != null) {
+            val obs = dao.getObservationsForCluster(matchingCluster.id)
+            obs.map { it.mediaId }.toSet()
+        } else emptySet()
+
+        // 2. People group label boost (e.g. "family", "friends", custom group name)
+        val groupLabels = dao.observePeopleGroupLabels()
+        val groupBoostIds = HashSet<Long>()
+        val allMedia = if (personBoostIds.isNotEmpty()) prefiltered else dao.getByStatuses(listOf(ProcessingStatus.INDEXED), 2000)
+        allMedia.forEach { entity ->
+            val grp = entity.peopleGroupLabel
+            if (!grp.isNullOrBlank() && (rawQuery.contains(grp, ignoreCase = true) || residual.contains(grp, ignoreCase = true))) {
+                groupBoostIds.add(entity.id)
+            }
+        }
+
+        // 3. Primary key & alias boost
+        val boostedPool = if (parsed.boostKeys.isNotEmpty() || personBoostIds.isNotEmpty() || groupBoostIds.isNotEmpty()) {
+            vectorPool.sortedByDescending { entity ->
+                var score = 0f
+                if (entity.id in personBoostIds) score += 2.0f
+                if (entity.id in groupBoostIds) score += 1.5f
+                if (entity.primaryKey in parsed.boostKeys) score += 1.0f
+                score
+            }
         } else {
             vectorPool
         }
@@ -74,13 +103,20 @@ class HybridSearchEngine @Inject constructor(
         val ftsRanks = ftsAllowed.mapIndexed { index, entity -> entity.id to (index + 1) }.toMap()
         val vectorRanks = vectorRanked.mapIndexed { index, pair -> pair.first to (index + 1) }.toMap()
         
-        val boostRanks = if (parsed.boostKeys.isNotEmpty()) {
-            vectorPool.filter { it.primaryKey in parsed.boostKeys }
-                .mapIndexed { index, entity -> entity.id to (index + 1) }
-                .toMap()
-        } else emptyMap()
+        val boostRanks = mutableMapOf<Long, Int>()
+        var boostIdx = 1
+        personBoostIds.forEach { id -> boostRanks[id] = boostIdx++ }
+        groupBoostIds.forEach { id -> if (!boostRanks.containsKey(id)) boostRanks[id] = boostIdx++ }
+        if (parsed.boostKeys.isNotEmpty()) {
+            vectorPool.filter { it.primaryKey in parsed.boostKeys }.forEach { entity ->
+                if (!boostRanks.containsKey(entity.id)) boostRanks[entity.id] = boostIdx++
+            }
+        }
 
-        val fused = VectorMath.reciprocalRankFusion(listOf(ftsRanks, vectorRanks, boostRanks), k = 60)
+        val fused = VectorMath.reciprocalRankFusion(
+            if (boostRanks.isNotEmpty()) listOf(ftsRanks, vectorRanks, boostRanks) else listOf(ftsRanks, vectorRanks),
+            k = 60
+        )
         val orderedIds = fused.entries
             .sortedByDescending { it.value }
             .map { it.key }

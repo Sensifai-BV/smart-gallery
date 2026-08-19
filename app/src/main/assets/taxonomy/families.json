@@ -1,31 +1,390 @@
 {
-  "dog": ["animals"],
-  "cat": ["animals"],
-  "bird": ["animals"],
-  "car": ["vehicles"],
-  "truck": ["vehicles"],
-  "bus": ["vehicles"],
-  "motorcycle": ["vehicles"],
-  "bicycle": ["vehicles"],
-  "food": ["food"],
-  "cake": ["food"],
-  "pizza": ["food"],
-  "tree": ["nature"],
-  "flower": ["nature"],
-  "mountain": ["nature", "landscapes"],
-  "sea": ["nature", "landscapes"],
-  "beach": ["nature", "travel"],
-  "landmark": ["travel"],
-  "passport": ["documents", "ids"],
-  "receipt": ["documents"],
-  "invoice": ["documents"],
-  "contract": ["documents"],
-  "screenshot": ["screenshots"],
-  "chat_screenshot": ["chats", "screenshots"],
-  "meme": ["memes"],
-  "whiteboard": ["classroom"],
-  "lecture": ["classroom"],
-  "outfit": ["fashion"],
-  "shoes": ["fashion"],
-  "portrait": ["people", "portraits"]
+  "person": [
+    "people"
+  ],
+  "portrait": [
+    "people",
+    "portraits"
+  ],
+  "selfie": [
+    "people",
+    "portraits"
+  ],
+  "baby": [
+    "people"
+  ],
+  "crowd": [
+    "people"
+  ],
+  "hands": [
+    "people"
+  ],
+  "dog": [
+    "animals"
+  ],
+  "cat": [
+    "animals"
+  ],
+  "bird": [
+    "animals"
+  ],
+  "horse": [
+    "animals"
+  ],
+  "sheep": [
+    "animals"
+  ],
+  "cow": [
+    "animals"
+  ],
+  "elephant": [
+    "animals"
+  ],
+  "bear": [
+    "animals"
+  ],
+  "zebra": [
+    "animals"
+  ],
+  "giraffe": [
+    "animals"
+  ],
+  "animal": [
+    "animals"
+  ],
+  "fish": [
+    "animals"
+  ],
+  "rabbit": [
+    "animals"
+  ],
+  "insect": [
+    "animals"
+  ],
+  "car": [
+    "vehicles"
+  ],
+  "truck": [
+    "vehicles"
+  ],
+  "bus": [
+    "vehicles"
+  ],
+  "motorcycle": [
+    "vehicles"
+  ],
+  "bicycle": [
+    "vehicles"
+  ],
+  "train": [
+    "vehicles"
+  ],
+  "boat": [
+    "vehicles"
+  ],
+  "airplane": [
+    "vehicles"
+  ],
+  "vehicle": [
+    "vehicles"
+  ],
+  "shirt": [
+    "fashion"
+  ],
+  "tshirt": [
+    "fashion"
+  ],
+  "outfit": [
+    "fashion"
+  ],
+  "dress": [
+    "fashion"
+  ],
+  "jacket": [
+    "fashion"
+  ],
+  "jeans": [
+    "fashion"
+  ],
+  "hoodie": [
+    "fashion"
+  ],
+  "sweater": [
+    "fashion"
+  ],
+  "skirt": [
+    "fashion"
+  ],
+  "pants": [
+    "fashion"
+  ],
+  "shoes": [
+    "fashion"
+  ],
+  "sneakers": [
+    "fashion"
+  ],
+  "boots": [
+    "fashion"
+  ],
+  "hat": [
+    "fashion"
+  ],
+  "scarf": [
+    "fashion"
+  ],
+  "glasses": [
+    "fashion"
+  ],
+  "fashion": [
+    "fashion"
+  ],
+  "tie": [
+    "fashion"
+  ],
+  "handbag": [
+    "fashion"
+  ],
+  "umbrella": [],
+  "suitcase": [
+    "travel"
+  ],
+  "backpack": [
+    "fashion",
+    "travel"
+  ],
+  "document": [
+    "documents"
+  ],
+  "exam_paper": [
+    "documents",
+    "classroom"
+  ],
+  "receipt": [
+    "documents"
+  ],
+  "invoice": [
+    "documents"
+  ],
+  "contract": [
+    "documents"
+  ],
+  "bank_transfer": [
+    "documents",
+    "screenshots"
+  ],
+  "id_card": [
+    "documents"
+  ],
+  "passport": [
+    "documents",
+    "travel"
+  ],
+  "drivers_license": [
+    "documents"
+  ],
+  "credit_card": [
+    "documents"
+  ],
+  "book": [
+    "documents"
+  ],
+  "newspaper": [
+    "documents"
+  ],
+  "slide": [
+    "classroom",
+    "screenshots"
+  ],
+  "screenshot": [
+    "screenshots"
+  ],
+  "chat_screenshot": [
+    "chats",
+    "screenshots"
+  ],
+  "meme": [
+    "memes"
+  ],
+  "infographic": [
+    "screenshots"
+  ],
+  "whiteboard": [
+    "classroom"
+  ],
+  "blackboard": [
+    "classroom"
+  ],
+  "classroom": [
+    "classroom"
+  ],
+  "food": [
+    "food"
+  ],
+  "pizza": [
+    "food"
+  ],
+  "cake": [
+    "food"
+  ],
+  "burger": [
+    "food"
+  ],
+  "sandwich": [
+    "food"
+  ],
+  "sushi": [
+    "food"
+  ],
+  "coffee": [
+    "food"
+  ],
+  "drink": [
+    "food"
+  ],
+  "fruit": [
+    "food"
+  ],
+  "apple": [
+    "food"
+  ],
+  "banana": [
+    "food"
+  ],
+  "orange": [
+    "food"
+  ],
+  "salad": [
+    "food"
+  ],
+  "dessert": [
+    "food"
+  ],
+  "tree": [
+    "nature"
+  ],
+  "flower": [
+    "nature"
+  ],
+  "mountain": [
+    "nature",
+    "landscapes"
+  ],
+  "sea": [
+    "nature",
+    "landscapes"
+  ],
+  "beach": [
+    "nature",
+    "travel"
+  ],
+  "forest": [
+    "nature",
+    "landscapes"
+  ],
+  "lake": [
+    "nature",
+    "landscapes"
+  ],
+  "sunset": [
+    "nature",
+    "landscapes"
+  ],
+  "snow": [
+    "nature"
+  ],
+  "sky": [
+    "nature",
+    "landscapes"
+  ],
+  "landscape": [
+    "landscapes",
+    "nature"
+  ],
+  "nature": [
+    "nature"
+  ],
+  "architecture": [],
+  "skyscraper": [
+    "travel"
+  ],
+  "bridge": [
+    "travel"
+  ],
+  "house": [],
+  "landmark": [
+    "travel"
+  ],
+  "city": [
+    "travel"
+  ],
+  "night": [],
+  "phone": [],
+  "laptop": [],
+  "tv": [],
+  "keyboard": [],
+  "bottle": [],
+  "cup": [
+    "food"
+  ],
+  "bowl": [
+    "food"
+  ],
+  "chair": [],
+  "couch": [],
+  "bed": [],
+  "dining_table": [],
+  "potted_plant": [
+    "nature"
+  ],
+  "clock": [],
+  "vase": [],
+  "book_stack": [
+    "documents"
+  ],
+  "teddy_bear": [],
+  "sports_ball": [],
+  "skateboard": [],
+  "kite": [],
+  "cinematic": [],
+  "wallpaper": [
+    "wallpapers"
+  ],
+  "video": [
+    "videos"
+  ],
+  "cell_phone": [],
+  "remote": [],
+  "mouse": [],
+  "keyboard_musical": [],
+  "traffic_light": [
+    "vehicles"
+  ],
+  "bench": [],
+  "toilet": [],
+  "sink": [],
+  "refrigerator": [],
+  "oven": [],
+  "microwave": [],
+  "bottle_wine": [
+    "food"
+  ],
+  "birthday": [
+    "fun"
+  ],
+  "party": [
+    "fun"
+  ],
+  "concert": [
+    "fun",
+    "travel"
+  ],
+  "sport": [],
+  "wedding": [
+    "people",
+    "fun"
+  ],
+  "lecture": [
+    "classroom"
+  ]
 }

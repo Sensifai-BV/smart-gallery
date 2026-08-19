@@ -81,7 +81,6 @@
     <string name="categories_objects">物体与场景</string>
     <string name="categories_documents">文档与收据</string>
     <string name="categories_places">地点</string>
-    <string name="categories_events">时间线与事件</string>
     <string name="categories_see_all">查看全部</string>
     <string name="categories_empty">完成首批照片索引后将显示分类。</string>
     <string name="category_vehicles">车辆</string>
@@ -104,6 +103,8 @@
     <string name="category_classroom">课堂</string>
     <string name="category_whiteboard">白板</string>
     <string name="category_wallpapers">壁纸</string>
+    <string name="category_exam_paper">考试和作业</string>
+    <string name="category_bank_transfer">银行转账</string>
     <string name="category_other">其他</string>
     <string name="albums_keys_section">关键字</string>
     <string name="tagged_with">标签为 %1$s</string>
@@ -117,9 +118,29 @@
     <string name="save">保存</string>
     <string name="cancel">取消</string>
     <string name="unknown_place">未知地点</string>
-    <string name="event_weekend">周末</string>
-    <string name="event_trip">旅行</string>
-    <string name="event_seasonal">季节</string>
+
+    <!-- People Naming & Groups -->
+    <string name="who_is_this_person">这是谁？</string>
+    <string name="who_is_this_person_body">%1$d 张照片</string>
+    <string name="not_a_person">不是人像</string>
+    <string name="skip_for_now">暂时跳过</string>
+    <string name="name_saved">名称已保存</string>
+    <string name="who_are_these_people">他们在一起是谁？</string>
+    <string name="who_are_these_people_body">%1$s</string>
+    <string name="group_family">家人</string>
+    <string name="group_friends">朋友</string>
+    <string name="group_family_and_friends">家人与朋友</string>
+    <string name="group_colleagues">同事</string>
+    <string name="group_classmates">同学</string>
+    <string name="group_couple">情侣</string>
+    <string name="group_team">团队</string>
+    <string name="group_other">其他</string>
+    <string name="group_custom_hint">或输入自定义群组名称…</string>
+    <string name="albums_people_groups">群组</string>
+    <string name="people_group_label_title">群组</string>
+    <string name="edit_group">编辑群组</string>
+    <string name="set_group">设置群组</string>
+    <string name="detail_primary_key">主要概念</string>
     <string name="detail_info">信息</string>
     <string name="detail_exif">EXIF 元数据</string>
     <string name="detail_ai">AI 洞察</string>

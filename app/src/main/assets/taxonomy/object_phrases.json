@@ -1,11 +1,528 @@
 {
-  "dog": ["a photo of a dog", "a cute puppy", "a dog in the park"],
-  "cat": ["a photo of a cat", "a kitten", "a cat sleeping"],
-  "car": ["a car on the road", "a sports car", "a vehicle"],
-  "meme": ["an internet meme", "a funny reaction image with text"],
-  "whiteboard": ["a whiteboard with handwriting", "lecture notes on a board"],
-  "chat_screenshot": ["a screenshot of a chat conversation", "text messages on a phone"],
-  "cinematic": ["a cinematic photograph", "moody low-key lighting", "vintage film still"],
-  "wallpaper": ["a beautiful minimalist landscape", "high resolution vertical photograph"],
-  "document": ["a scanned document", "a paper with text", "an invoice or contract"]
+  "person": [
+    "a photograph of a real human person looking at the camera",
+    "a living man or woman standing outdoors in natural light",
+    "a candid photo of a human being, not an animal and not a drawing",
+    "a person wearing clothes, face and body visible",
+    "a group of real people socializing",
+    "a human subject, not a bird, not a dog, not a stuffed toy",
+    "a living human with visible face or body, not a pet",
+    "people photography, skin, hair, clothing on a human body"
+  ],
+  "portrait": [
+    "a close-up portrait photograph of a human face",
+    "a studio headshot of a person",
+    "a portrait photo with shallow depth of field on a face",
+    "a selfie portrait of a human, not a meme overlay"
+  ],
+  "selfie": [
+    "a handheld selfie photo of a person arm extended",
+    "a mirror selfie of a person in a bathroom or bedroom",
+    "a front camera selfie of a human face"
+  ],
+  "baby": [
+    "a photo of a human baby",
+    "a newborn infant, not an animal cub"
+  ],
+  "crowd": [
+    "a large crowd of people",
+    "an audience in a stadium or concert"
+  ],
+  "hands": [
+    "a close-up of human hands",
+    "hands holding an object"
+  ],
+  "dog": [
+    "a living dog with fur, snout, ears and four legs",
+    "a pet puppy dog playing, not a person in a hoodie",
+    "a domestic canine animal, not a drawing and not a meme only",
+    "a photograph of a real dog, not a stuffed toy"
+  ],
+  "cat": [
+    "a living house cat with whiskers and pointed ears",
+    "a kitten pet feline, not a person, not a stuffed toy"
+  ],
+  "bird": [
+    "a living bird with feathers, beak and wings",
+    "a wild bird perched on a branch, not a printed pattern on a shirt",
+    "a flying bird in the sky, not fabric print, not a logo",
+    "an avian animal, not clothing with a bird graphic",
+    "an animal with feathers and a beak, living creature",
+    "not a graphic printed on clothing, a real bird in nature or a cage"
+  ],
+  "horse": [
+    "a living horse with mane, tail and hooves in a field",
+    "an equine animal, not a figurine and not a drawing on paper"
+  ],
+  "sheep": [
+    "a woolly sheep grazing in a field"
+  ],
+  "cow": [
+    "a dairy cow in a pasture"
+  ],
+  "elephant": [
+    "a large grey elephant with trunk and tusks in the wild"
+  ],
+  "bear": [
+    "a wild brown or black bear in nature, not a teddy bear toy"
+  ],
+  "zebra": [
+    "a zebra with black and white stripes in grassland"
+  ],
+  "giraffe": [
+    "a tall spotted giraffe with a long neck"
+  ],
+  "animal": [
+    "a living animal, wildlife or pet, not a human, not a drawing on paper",
+    "non-human living creature, four legs or wings or fins",
+    "not a human, not a document, not a vehicle"
+  ],
+  "fish": [
+    "a fish swimming in water or aquarium"
+  ],
+  "rabbit": [
+    "a rabbit or bunny with long ears"
+  ],
+  "insect": [
+    "a close-up of an insect"
+  ],
+  "car": [
+    "a motor automobile car with four wheels, headlights, windshield and license plate on a road",
+    "a passenger car driving on asphalt, metal body and tires visible",
+    "a parked sedan or SUV vehicle outdoors, not a paper document",
+    "a real car on a street, not a printed exam page, not a bank receipt, not a screenshot",
+    "an automobile exterior with doors and windows, not text on white paper",
+    "automotive vehicle with rubber tires, side mirrors and a grille",
+    "a car photographed outdoors on pavement, three-dimensional metal object",
+    "not a piece of paper, not a screenshot, a real automobile"
+  ],
+  "truck": [
+    "a large cargo truck with cabin and cargo box on a highway"
+  ],
+  "bus": [
+    "a public transit bus on a city street"
+  ],
+  "motorcycle": [
+    "a two-wheeled motorcycle on asphalt"
+  ],
+  "bicycle": [
+    "a pedal bicycle with two wheels and handlebars"
+  ],
+  "train": [
+    "a railway train on tracks at a station"
+  ],
+  "boat": [
+    "a boat or ship on water"
+  ],
+  "airplane": [
+    "a commercial airplane or jet at an airport or in the sky"
+  ],
+  "vehicle": [
+    "a motorized transportation vehicle on a road, not a document"
+  ],
+  "shirt": [
+    "a textile shirt garment made of fabric, collar and sleeves, folded or on a hanger",
+    "a button-down dress shirt or casual shirt laid on a bed or table",
+    "clothing shirt fabric, not an umbrella, not a bird, not a necktie close-up only",
+    "a wearable shirt for the upper body, cloth textile, not a rain umbrella canopy",
+    "a folded cotton shirt on a bed showing fabric seams and buttons",
+    "clothing shirt hanging in a closet among other garments",
+    "upper-body apparel shirt, textile weave visible, definitely not rain gear",
+    "a casual shirt product photo on a white background"
+  ],
+  "tshirt": [
+    "a cotton t-shirt with short sleeves, crew neck, fabric clothing",
+    "a graphic tee shirt laid flat, not an umbrella and not a bird",
+    "a short-sleeve t-shirt product flat lay",
+    "soft jersey t-shirt fabric, crew neck hole, not an umbrella canopy"
+  ],
+  "outfit": [
+    "a full fashion outfit worn by a person, multiple clothing pieces",
+    "street style clothing look, not a single accessory like a tie",
+    "an OOTD outfit photo in a mirror, garments covering the body"
+  ],
+  "dress": [
+    "a woman dress garment hanging or worn, long fabric clothing, not an umbrella"
+  ],
+  "jacket": [
+    "a jacket or coat outerwear with zipper or buttons, textile clothing"
+  ],
+  "jeans": [
+    "a pair of blue denim jeans trousers"
+  ],
+  "hoodie": [
+    "a hooded sweatshirt hoodie clothing"
+  ],
+  "sweater": [
+    "a knitted sweater pullover garment"
+  ],
+  "skirt": [
+    "a skirt garment worn around the waist"
+  ],
+  "pants": [
+    "a pair of trousers or pants clothing"
+  ],
+  "shoes": [
+    "a pair of wearable shoes footwear on the floor or on feet"
+  ],
+  "sneakers": [
+    "athletic sneakers or trainers footwear"
+  ],
+  "boots": [
+    "leather or winter boots footwear"
+  ],
+  "hat": [
+    "a hat or baseball cap worn on a head"
+  ],
+  "scarf": [
+    "a textile scarf wrapped around a neck"
+  ],
+  "glasses": [
+    "eyeglasses or sunglasses on a face or table"
+  ],
+  "fashion": [
+    "fashion clothing apparel garments made of fabric",
+    "stylish clothes and outfits, not umbrellas, not birds, not cars",
+    "wardrobe clothing items for wearing on the body"
+  ],
+  "tie": [
+    "a narrow silk necktie knotted at a dress-shirt collar in a business suit",
+    "a formal necktie accessory hanging from a collar, not a whole shirt laid flat",
+    "only a necktie strip of fabric, not a t-shirt and not a dress",
+    "necktie knotted Windsor-style under a collared dress shirt",
+    "a slim tie as a small accessory, not the entire outfit"
+  ],
+  "handbag": [
+    "a structured leather handbag purse with handles and zipper, a bag object",
+    "a woman shoulder bag accessory, hollow bag shape, not folded clothing",
+    "a luxury handbag sitting upright, not a shirt, not fabric pile",
+    "structured purse with clasp, lining and shoulder strap hardware",
+    "a bag sitting on a surface as a hollow container object"
+  ],
+  "umbrella": [
+    "an open rain umbrella canopy with metal ribs and a handle held overhead in rain",
+    "a closed folding umbrella with a shaft and curved handle, not a shirt, not fabric clothing",
+    "a waterproof umbrella object used against rain, circular canopy shape",
+    "rain umbrella with ferrule, stretchers and a J-shaped handle",
+    "person holding an open umbrella in the rain on a street"
+  ],
+  "suitcase": [
+    "a travel suitcase with wheels and a telescopic handle"
+  ],
+  "backpack": [
+    "a backpack worn on both shoulders"
+  ],
+  "document": [
+    "a white paper document filled with printed paragraphs of black text",
+    "a scanned A4 page of writing, not a car, not an animal, not a landscape",
+    "an official paper sheet with dense text, headers and margins",
+    "a photographed document on a desk, paper texture, readable words",
+    "a contract or report page, typographic text, not a vehicle photograph",
+    "top-down photo of a text-heavy A4 sheet",
+    "black printed letters in paragraphs on white paper",
+    "office paperwork, no wheels, no animals, no landscape"
+  ],
+  "exam_paper": [
+    "a school exam paper with numbered questions and answer blanks",
+    "a student test sheet with handwriting, scores and printed questions",
+    "homework worksheet on white paper, not a car, not a screenshot of a game",
+    "an academic quiz page with multiple choice questions",
+    "examination booklet with student handwriting in the margins",
+    "printed test questions 1 2 3 with empty answer lines",
+    "school assessment paper, not transportation, not wildlife"
+  ],
+  "receipt": [
+    "a narrow thermal-paper store receipt with itemized prices and a total",
+    "a cash-register slip showing tax and amount paid",
+    "a shopping receipt, not an animal, not a car",
+    "long thin POS receipt with barcode and item list",
+    "printed shop bill, not a photograph of a vehicle"
+  ],
+  "invoice": [
+    "a business invoice with line items, VAT and a payable total"
+  ],
+  "contract": [
+    "a multi-page legal contract with clauses and signature lines"
+  ],
+  "bank_transfer": [
+    "a mobile banking transfer confirmation screen with IBAN and amount",
+    "a card-to-card money transfer success page, digital banking UI",
+    "an online payment receipt with account numbers, not an animal, not a car",
+    "a bank app screenshot showing a completed wire transfer",
+    "fintech app showing transfer successful checkmark",
+    "card-to-card payment details with currency amount",
+    "banking UI with account holder name and reference number, not fauna, not automobiles"
+  ],
+  "id_card": [
+    "a national identity card plastic with photo and machine-readable zone"
+  ],
+  "passport": [
+    "an open passport photo page with a face photo and biodata"
+  ],
+  "drivers_license": [
+    "a driver's license plastic card with a portrait photo"
+  ],
+  "credit_card": [
+    "a payment credit or debit card with chip and embossed numbers, not a transfer screenshot"
+  ],
+  "book": [
+    "an open book with printed pages"
+  ],
+  "newspaper": [
+    "a newspaper page with columns of text"
+  ],
+  "slide": [
+    "a presentation slide with bullet points on a projector or screen"
+  ],
+  "screenshot": [
+    "a smartphone screenshot showing app UI, status bar and navigation buttons",
+    "a digital screen capture of software, sharp pixel UI edges, not a paper photo",
+    "a mobile OS interface capture, icons and typography of a phone screen",
+    "pixel-perfect UI with status icons battery wifi time",
+    "capture of a digital display, not a camera photo of paper"
+  ],
+  "chat_screenshot": [
+    "a messaging app conversation with chat bubbles and timestamps",
+    "a WhatsApp or Telegram thread screenshot, not a paper document",
+    "SMS or iMessage bubbles on a phone screen"
+  ],
+  "meme": [
+    "an internet meme with bold impact-font caption over a photo",
+    "a funny reaction image with top and bottom text, viral joke",
+    "a humorous edited picture with overlay text, not a formal document",
+    "image macro with white Impact text stroke",
+    "reaction face used as an internet joke"
+  ],
+  "infographic": [
+    "a designed infographic with icons, charts and short text on a digital canvas"
+  ],
+  "whiteboard": [
+    "a classroom whiteboard with handwritten marker notes and diagrams",
+    "a dry-erase board filled with lecture writing, not a printed A4 exam",
+    "glossy white board with dry-erase marker strokes and eraser dust",
+    "handwritten lecture notes on a mounted classroom board"
+  ],
+  "blackboard": [
+    "a green or black chalkboard with chalk writing"
+  ],
+  "classroom": [
+    "a school classroom with desks, chairs and a teaching board"
+  ],
+  "food": [
+    "a plated cooked meal of food on a table",
+    "a restaurant dish ready to eat"
+  ],
+  "pizza": [
+    "a baked pizza with melted cheese and toppings"
+  ],
+  "cake": [
+    "a frosted cake dessert, sometimes with candles"
+  ],
+  "burger": [
+    "a hamburger in a bun with patty and toppings"
+  ],
+  "sandwich": [
+    "a sandwich with bread and fillings"
+  ],
+  "sushi": [
+    "a sushi platter with nigiri or maki"
+  ],
+  "coffee": [
+    "a cup of coffee or espresso"
+  ],
+  "drink": [
+    "a beverage in a glass or bottle"
+  ],
+  "fruit": [
+    "fresh whole fruit"
+  ],
+  "apple": [
+    "a red or green apple fruit"
+  ],
+  "banana": [
+    "a yellow banana fruit"
+  ],
+  "orange": [
+    "a citrus orange fruit, not the color orange alone"
+  ],
+  "salad": [
+    "a bowl of salad greens"
+  ],
+  "dessert": [
+    "a sweet dessert plate"
+  ],
+  "tree": [
+    "a living outdoor tree with trunk, bark and leaves"
+  ],
+  "flower": [
+    "a blooming flower with petals"
+  ],
+  "mountain": [
+    "a mountain landscape with rocky peaks"
+  ],
+  "sea": [
+    "open sea or ocean water with horizon"
+  ],
+  "beach": [
+    "a sandy beach with shoreline and water"
+  ],
+  "forest": [
+    "a dense forest of many trees"
+  ],
+  "lake": [
+    "a calm lake with reflection"
+  ],
+  "sunset": [
+    "a colorful sunset or sunrise sky"
+  ],
+  "snow": [
+    "a snowy winter outdoor scene"
+  ],
+  "sky": [
+    "an open sky with clouds"
+  ],
+  "landscape": [
+    "a wide scenic landscape vista"
+  ],
+  "nature": [
+    "an outdoor nature scene without city buildings"
+  ],
+  "architecture": [
+    "architectural building facade or interior design"
+  ],
+  "skyscraper": [
+    "a tall glass skyscraper in a city"
+  ],
+  "bridge": [
+    "a large bridge structure over water or road"
+  ],
+  "house": [
+    "a residential house exterior"
+  ],
+  "landmark": [
+    "a famous tourist landmark or monument"
+  ],
+  "city": [
+    "a city skyline or urban street"
+  ],
+  "night": [
+    "a night-time scene with artificial lights"
+  ],
+  "phone": [
+    "a smartphone device held in a hand or on a table, physical phone, not a screenshot of an app"
+  ],
+  "laptop": [
+    "an open laptop computer with keyboard and screen bezel"
+  ],
+  "tv": [
+    "a flat television or computer monitor with a bezel, a screen object in a room"
+  ],
+  "keyboard": [
+    "a computer keyboard with keys"
+  ],
+  "bottle": [
+    "a standing bottle container"
+  ],
+  "cup": [
+    "a drinking cup or coffee mug"
+  ],
+  "bowl": [
+    "a bowl of food or empty ceramic bowl"
+  ],
+  "chair": [
+    "a chair piece of furniture"
+  ],
+  "couch": [
+    "a living-room sofa or couch"
+  ],
+  "bed": [
+    "a bed with mattress and pillows in a bedroom"
+  ],
+  "dining_table": [
+    "a dining table with plates or empty surface"
+  ],
+  "potted_plant": [
+    "an indoor potted plant in a pot"
+  ],
+  "clock": [
+    "a wall clock or analog clock face"
+  ],
+  "vase": [
+    "a decorative vase, sometimes with flowers"
+  ],
+  "book_stack": [
+    "a stack of hardcover books"
+  ],
+  "teddy_bear": [
+    "a plush teddy bear toy, not a living bear"
+  ],
+  "sports_ball": [
+    "a sports ball such as soccer or basketball"
+  ],
+  "skateboard": [
+    "a skateboard with four wheels"
+  ],
+  "kite": [
+    "a flying kite on a string high in the sky, diamond or box kite, not a shirt print"
+  ],
+  "cinematic": [
+    "a cinematic photograph with dramatic lighting and shallow depth of field"
+  ],
+  "wallpaper": [
+    "a high-resolution aesthetic image suitable as a phone wallpaper, lots of sky or negative space"
+  ],
+  "video": [
+    "a video recording or movie frame with motion"
+  ],
+  "cell_phone": [
+    "a physical mobile phone device, rectangular glass slab, not a screenshot"
+  ],
+  "remote": [
+    "a TV remote control with buttons"
+  ],
+  "mouse": [
+    "a computer mouse pointing device"
+  ],
+  "keyboard_musical": [
+    "a piano or musical keyboard instrument"
+  ],
+  "traffic_light": [
+    "a traffic light signal at an intersection"
+  ],
+  "bench": [
+    "an outdoor park bench"
+  ],
+  "toilet": [
+    "a bathroom toilet"
+  ],
+  "sink": [
+    "a kitchen or bathroom sink"
+  ],
+  "refrigerator": [
+    "a kitchen refrigerator"
+  ],
+  "oven": [
+    "a kitchen oven"
+  ],
+  "microwave": [
+    "a microwave oven"
+  ],
+  "bottle_wine": [
+    "a wine bottle or wine glass with wine"
+  ],
+  "birthday": [
+    "a birthday celebration with cake or gifts or party hats"
+  ],
+  "party": [
+    "a party with people celebrating"
+  ],
+  "concert": [
+    "a live music concert with stage lights"
+  ],
+  "sport": [
+    "people playing a sport or an athletic action shot"
+  ],
+  "wedding": [
+    "a wedding ceremony or bride and groom"
+  ]
 }

@@ -25,8 +25,26 @@ class UserPreferences @Inject constructor(
         prefs[RECENTS]?.toList()?.asReversed() ?: emptyList()
     }
 
+    val skippedFaceClusters: Flow<Set<Long>> = context.dataStore.data.map { prefs ->
+        prefs[SKIPPED_CLUSTERS]?.mapNotNull { it.toLongOrNull() }?.toSet() ?: emptySet()
+    }
+
     suspend fun setOnboardingComplete() {
         context.dataStore.edit { it[ONBOARDING] = true }
+    }
+
+    suspend fun skipFaceCluster(clusterId: Long) {
+        context.dataStore.edit { prefs ->
+            val current = prefs[SKIPPED_CLUSTERS]?.toMutableSet() ?: mutableSetOf()
+            current.add(clusterId.toString())
+            prefs[SKIPPED_CLUSTERS] = current
+        }
+    }
+
+    suspend fun resetSkippedFaceClusters() {
+        context.dataStore.edit { prefs ->
+            prefs.remove(SKIPPED_CLUSTERS)
+        }
     }
 
     suspend fun addRecentSearch(query: String) {
@@ -44,5 +62,6 @@ class UserPreferences @Inject constructor(
     companion object {
         private val ONBOARDING = booleanPreferencesKey("onboarding_complete")
         private val RECENTS = stringSetPreferencesKey("recent_searches")
+        private val SKIPPED_CLUSTERS = stringSetPreferencesKey("skipped_face_clusters")
     }
 }

@@ -3,10 +3,10 @@ package com.smartgallery.app.domain.categories
 import android.net.Uri
 
 data class TaxonomySignals(
-    val uri: Uri,
-    val relativePath: String,
-    val mime: String,
-    val kind: String, // "IMAGE" or "VIDEO"
+    val uri: Uri? = null,
+    val relativePath: String = "",
+    val mime: String = "image/jpeg",
+    val kind: String = "IMAGE", // "IMAGE" or "VIDEO"
     val cameraMake: String? = null,
     val cameraModel: String? = null,
     val iso: Int? = null,

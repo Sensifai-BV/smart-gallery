@@ -99,11 +99,29 @@ fun CategoriesScreen(
                             items(state.people, key = { it.id }) { person ->
                                 PersonChip(
                                     cluster = person,
-                                    onClick = { onOpenPerson(person.id) },
+                                    onClick = {
+                                        if (person.displayName.isNullOrBlank()) {
+                                            renameTarget = person
+                                        } else {
+                                            onOpenPerson(person.id)
+                                        }
+                                    },
                                     onLongClick = { renameTarget = person }
                                 )
                             }
                         }
+                    }
+                }
+
+                if (state.groups.isNotEmpty()) {
+                    item(span = { GridItemSpan(2) }) {
+                        SectionTitle(stringResource(R.string.albums_people_groups))
+                    }
+                    items(state.groups, key = { "grp_${it.key}" }) { bucket ->
+                        CategoryCard(
+                            bucket = bucket,
+                            onClick = { onOpenCategory(bucket.key) }
+                        )
                     }
                 }
                 

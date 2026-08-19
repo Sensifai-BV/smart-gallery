@@ -1,10 +1,1108 @@
 {
-  "dog": { "en": "Dog", "de": "Hund", "fr": "Chien", "nl": "Hond", "zh": "狗" },
-  "cat": { "en": "Cat", "de": "Katze", "fr": "Chat", "nl": "Kat", "zh": "猫" },
-  "car": { "en": "Car", "de": "Auto", "fr": "Voiture", "nl": "Auto", "zh": "汽车" },
-  "food": { "en": "Food", "de": "Essen", "fr": "Nourriture", "nl": "Voedsel", "zh": "食物" },
-  "meme": { "en": "Meme", "de": "Meme", "fr": "Mème", "nl": "Meme", "zh": "表情包" },
-  "whiteboard": { "en": "Whiteboard", "de": "Whiteboard", "fr": "Tableau blanc", "nl": "Witbord", "zh": "白板" },
-  "receipt": { "en": "Receipt", "de": "Beleg", "fr": "Quittance", "nl": "Bon", "zh": "收据" },
-  "chat_screenshot": { "en": "Chat", "de": "Chat", "fr": "Chat", "nl": "Gesprek", "zh": "聊天" }
+  "person": {
+    "en": "Person",
+    "de": "Person",
+    "fr": "Personne",
+    "nl": "Persoon",
+    "zh": "人物"
+  },
+  "portrait": {
+    "en": "Portrait",
+    "de": "Porträt",
+    "fr": "Portrait",
+    "nl": "Portret",
+    "zh": "肖像"
+  },
+  "selfie": {
+    "en": "Selfie",
+    "de": "Selfie",
+    "fr": "Selfie",
+    "nl": "Selfie",
+    "zh": "自拍"
+  },
+  "baby": {
+    "en": "Baby",
+    "de": "Baby",
+    "fr": "Bébé",
+    "nl": "Baby",
+    "zh": "婴儿"
+  },
+  "crowd": {
+    "en": "Crowd",
+    "de": "Menschenmenge",
+    "fr": "Foule",
+    "nl": "Menigte",
+    "zh": "人群"
+  },
+  "hands": {
+    "en": "Hands",
+    "de": "Hände",
+    "fr": "Mains",
+    "nl": "Handen",
+    "zh": "手"
+  },
+  "dog": {
+    "en": "Dog",
+    "de": "Hund",
+    "fr": "Chien",
+    "nl": "Hond",
+    "zh": "狗"
+  },
+  "cat": {
+    "en": "Cat",
+    "de": "Katze",
+    "fr": "Chat",
+    "nl": "Kat",
+    "zh": "猫"
+  },
+  "bird": {
+    "en": "Bird",
+    "de": "Vogel",
+    "fr": "Oiseau",
+    "nl": "Vogel",
+    "zh": "鸟"
+  },
+  "horse": {
+    "en": "Horse",
+    "de": "Pferd",
+    "fr": "Cheval",
+    "nl": "Paard",
+    "zh": "马"
+  },
+  "sheep": {
+    "en": "Sheep",
+    "de": "Schaf",
+    "fr": "Mouton",
+    "nl": "Schaap",
+    "zh": "羊"
+  },
+  "cow": {
+    "en": "Cow",
+    "de": "Kuh",
+    "fr": "Vache",
+    "nl": "Koe",
+    "zh": "牛"
+  },
+  "elephant": {
+    "en": "Elephant",
+    "de": "Elefant",
+    "fr": "Éléphant",
+    "nl": "Olifant",
+    "zh": "大象"
+  },
+  "bear": {
+    "en": "Bear",
+    "de": "Bär",
+    "fr": "Ours",
+    "nl": "Beer",
+    "zh": "熊"
+  },
+  "zebra": {
+    "en": "Zebra",
+    "de": "Zebra",
+    "fr": "Zèbre",
+    "nl": "Zebra",
+    "zh": "斑马"
+  },
+  "giraffe": {
+    "en": "Giraffe",
+    "de": "Giraffe",
+    "fr": "Girafe",
+    "nl": "Giraffe",
+    "zh": "长颈鹿"
+  },
+  "animal": {
+    "en": "Animal",
+    "de": "Tier",
+    "fr": "Animal",
+    "nl": "Dier",
+    "zh": "动物"
+  },
+  "fish": {
+    "en": "Fish",
+    "de": "Fisch",
+    "fr": "Poisson",
+    "nl": "Vis",
+    "zh": "鱼"
+  },
+  "rabbit": {
+    "en": "Rabbit",
+    "de": "Kaninchen",
+    "fr": "Lapin",
+    "nl": "Konijn",
+    "zh": "兔子"
+  },
+  "insect": {
+    "en": "Insect",
+    "de": "Insekt",
+    "fr": "Insecte",
+    "nl": "Insect",
+    "zh": "昆虫"
+  },
+  "car": {
+    "en": "Car",
+    "de": "Auto",
+    "fr": "Voiture",
+    "nl": "Auto",
+    "zh": "汽车"
+  },
+  "truck": {
+    "en": "Truck",
+    "de": "LKW",
+    "fr": "Camion",
+    "nl": "Vrachtwagen",
+    "zh": "卡车"
+  },
+  "bus": {
+    "en": "Bus",
+    "de": "Bus",
+    "fr": "Bus",
+    "nl": "Bus",
+    "zh": "公交车"
+  },
+  "motorcycle": {
+    "en": "Motorcycle",
+    "de": "Motorrad",
+    "fr": "Moto",
+    "nl": "Motor",
+    "zh": "摩托车"
+  },
+  "bicycle": {
+    "en": "Bicycle",
+    "de": "Fahrrad",
+    "fr": "Vélo",
+    "nl": "Fiets",
+    "zh": "自行车"
+  },
+  "train": {
+    "en": "Train",
+    "de": "Zug",
+    "fr": "Train",
+    "nl": "Trein",
+    "zh": "火车"
+  },
+  "boat": {
+    "en": "Boat",
+    "de": "Boot",
+    "fr": "Bateau",
+    "nl": "Boot",
+    "zh": "船"
+  },
+  "airplane": {
+    "en": "Airplane",
+    "de": "Flugzeug",
+    "fr": "Avion",
+    "nl": "Vliegtuig",
+    "zh": "飞机"
+  },
+  "vehicle": {
+    "en": "Vehicle",
+    "de": "Fahrzeug",
+    "fr": "Véhicule",
+    "nl": "Voertuig",
+    "zh": "车辆"
+  },
+  "shirt": {
+    "en": "Shirt",
+    "de": "Hemd",
+    "fr": "Chemise",
+    "nl": "Overhemd",
+    "zh": "衬衫"
+  },
+  "tshirt": {
+    "en": "T-Shirt",
+    "de": "T-Shirt",
+    "fr": "T-shirt",
+    "nl": "T-shirt",
+    "zh": "T恤"
+  },
+  "outfit": {
+    "en": "Outfit",
+    "de": "Outfit",
+    "fr": "Tenue",
+    "nl": "Outfit",
+    "zh": "穿搭"
+  },
+  "dress": {
+    "en": "Dress",
+    "de": "Kleid",
+    "fr": "Robe",
+    "nl": "Jurk",
+    "zh": "连衣裙"
+  },
+  "jacket": {
+    "en": "Jacket",
+    "de": "Jacke",
+    "fr": "Veste",
+    "nl": "Jas",
+    "zh": "夹克"
+  },
+  "jeans": {
+    "en": "Jeans",
+    "de": "Jeans",
+    "fr": "Jean",
+    "nl": "Spijkerbroek",
+    "zh": "牛仔裤"
+  },
+  "hoodie": {
+    "en": "Hoodie",
+    "de": "Kapuzenpullover",
+    "fr": "Sweat à capuche",
+    "nl": "Hoodie",
+    "zh": "连帽衫"
+  },
+  "sweater": {
+    "en": "Sweater",
+    "de": "Pullover",
+    "fr": "Pull",
+    "nl": "Trui",
+    "zh": "毛衣"
+  },
+  "skirt": {
+    "en": "Skirt",
+    "de": "Rock",
+    "fr": "Jupe",
+    "nl": "Rok",
+    "zh": "短裙"
+  },
+  "pants": {
+    "en": "Pants",
+    "de": "Hose",
+    "fr": "Pantalon",
+    "nl": "Broek",
+    "zh": "长裤"
+  },
+  "shoes": {
+    "en": "Shoes",
+    "de": "Schuhe",
+    "fr": "Chaussures",
+    "nl": "Schoenen",
+    "zh": "鞋"
+  },
+  "sneakers": {
+    "en": "Sneakers",
+    "de": "Sneaker",
+    "fr": "Baskets",
+    "nl": "Sneakers",
+    "zh": "运动鞋"
+  },
+  "boots": {
+    "en": "Boots",
+    "de": "Stiefel",
+    "fr": "Bottes",
+    "nl": "Laarzen",
+    "zh": "靴子"
+  },
+  "hat": {
+    "en": "Hat",
+    "de": "Hut",
+    "fr": "Chapeau",
+    "nl": "Hoed",
+    "zh": "帽子"
+  },
+  "scarf": {
+    "en": "Scarf",
+    "de": "Schal",
+    "fr": "Écharpe",
+    "nl": "Sjaal",
+    "zh": "围巾"
+  },
+  "glasses": {
+    "en": "Glasses",
+    "de": "Brille",
+    "fr": "Lunettes",
+    "nl": "Bril",
+    "zh": "眼镜"
+  },
+  "fashion": {
+    "en": "Fashion",
+    "de": "Mode",
+    "fr": "Mode",
+    "nl": "Mode",
+    "zh": "时装"
+  },
+  "tie": {
+    "en": "Tie",
+    "de": "Krawatte",
+    "fr": "Cravate",
+    "nl": "Stropdas",
+    "zh": "领带"
+  },
+  "handbag": {
+    "en": "Handbag",
+    "de": "Handtasche",
+    "fr": "Sac à main",
+    "nl": "Handtas",
+    "zh": "手提包"
+  },
+  "umbrella": {
+    "en": "Umbrella",
+    "de": "Regenschirm",
+    "fr": "Parapluie",
+    "nl": "Paraplu",
+    "zh": "雨伞"
+  },
+  "suitcase": {
+    "en": "Suitcase",
+    "de": "Koffer",
+    "fr": "Valise",
+    "nl": "Koffer",
+    "zh": "行李箱"
+  },
+  "backpack": {
+    "en": "Backpack",
+    "de": "Rucksack",
+    "fr": "Sac à dos",
+    "nl": "Rugzak",
+    "zh": "背包"
+  },
+  "document": {
+    "en": "Document",
+    "de": "Dokument",
+    "fr": "Document",
+    "nl": "Document",
+    "zh": "文档"
+  },
+  "exam_paper": {
+    "en": "Exam",
+    "de": "Prüfung",
+    "fr": "Examen",
+    "nl": "Examen",
+    "zh": "试卷"
+  },
+  "receipt": {
+    "en": "Receipt",
+    "de": "Beleg",
+    "fr": "Reçu",
+    "nl": "Bon",
+    "zh": "收据"
+  },
+  "invoice": {
+    "en": "Invoice",
+    "de": "Rechnung",
+    "fr": "Facture",
+    "nl": "Factuur",
+    "zh": "发票"
+  },
+  "contract": {
+    "en": "Contract",
+    "de": "Vertrag",
+    "fr": "Contrat",
+    "nl": "Contract",
+    "zh": "合同"
+  },
+  "bank_transfer": {
+    "en": "Bank transfer",
+    "de": "Überweisung",
+    "fr": "Virement",
+    "nl": "Overschrijving",
+    "zh": "银行转账"
+  },
+  "id_card": {
+    "en": "ID card",
+    "de": "Ausweis",
+    "fr": "Carte d'identité",
+    "nl": "ID-kaart",
+    "zh": "身份证"
+  },
+  "passport": {
+    "en": "Passport",
+    "de": "Reisepass",
+    "fr": "Passeport",
+    "nl": "Paspoort",
+    "zh": "护照"
+  },
+  "drivers_license": {
+    "en": "Driver's license",
+    "de": "Führerschein",
+    "fr": "Permis de conduire",
+    "nl": "Rijbewijs",
+    "zh": "驾驶证"
+  },
+  "credit_card": {
+    "en": "Bank card",
+    "de": "Bankkarte",
+    "fr": "Carte bancaire",
+    "nl": "Bankpas",
+    "zh": "银行卡"
+  },
+  "book": {
+    "en": "Book",
+    "de": "Buch",
+    "fr": "Livre",
+    "nl": "Boek",
+    "zh": "书"
+  },
+  "newspaper": {
+    "en": "Newspaper",
+    "de": "Zeitung",
+    "fr": "Journal",
+    "nl": "Krant",
+    "zh": "报纸"
+  },
+  "slide": {
+    "en": "Slide",
+    "de": "Folie",
+    "fr": "Diapositive",
+    "nl": "Dia",
+    "zh": "幻灯片"
+  },
+  "screenshot": {
+    "en": "Screenshot",
+    "de": "Screenshot",
+    "fr": "Capture d'écran",
+    "nl": "Schermafbeelding",
+    "zh": "截图"
+  },
+  "chat_screenshot": {
+    "en": "Chat",
+    "de": "Chat",
+    "fr": "Discussion",
+    "nl": "Chat",
+    "zh": "聊天"
+  },
+  "meme": {
+    "en": "Meme",
+    "de": "Meme",
+    "fr": "Mème",
+    "nl": "Meme",
+    "zh": "梗图"
+  },
+  "infographic": {
+    "en": "Infographic",
+    "de": "Infografik",
+    "fr": "Infographie",
+    "nl": "Infographic",
+    "zh": "信息图"
+  },
+  "whiteboard": {
+    "en": "Whiteboard",
+    "de": "Whiteboard",
+    "fr": "Tableau blanc",
+    "nl": "Whiteboard",
+    "zh": "白板"
+  },
+  "blackboard": {
+    "en": "Blackboard",
+    "de": "Tafel",
+    "fr": "Tableau noir",
+    "nl": "Schoolbord",
+    "zh": "黑板"
+  },
+  "classroom": {
+    "en": "Classroom",
+    "de": "Klassenzimmer",
+    "fr": "Salle de classe",
+    "nl": "Klaslokaal",
+    "zh": "教室"
+  },
+  "food": {
+    "en": "Food",
+    "de": "Essen",
+    "fr": "Nourriture",
+    "nl": "Eten",
+    "zh": "食物"
+  },
+  "pizza": {
+    "en": "Pizza",
+    "de": "Pizza",
+    "fr": "Pizza",
+    "nl": "Pizza",
+    "zh": "披萨"
+  },
+  "cake": {
+    "en": "Cake",
+    "de": "Kuchen",
+    "fr": "Gâteau",
+    "nl": "Taart",
+    "zh": "蛋糕"
+  },
+  "burger": {
+    "en": "Burger",
+    "de": "Burger",
+    "fr": "Burger",
+    "nl": "Burger",
+    "zh": "汉堡"
+  },
+  "sandwich": {
+    "en": "Sandwich",
+    "de": "Sandwich",
+    "fr": "Sandwich",
+    "nl": "Broodje",
+    "zh": "三明治"
+  },
+  "sushi": {
+    "en": "Sushi",
+    "de": "Sushi",
+    "fr": "Sushi",
+    "nl": "Sushi",
+    "zh": "寿司"
+  },
+  "coffee": {
+    "en": "Coffee",
+    "de": "Kaffee",
+    "fr": "Café",
+    "nl": "Koffie",
+    "zh": "咖啡"
+  },
+  "drink": {
+    "en": "Drink",
+    "de": "Getränk",
+    "fr": "Boisson",
+    "nl": "Drank",
+    "zh": "饮料"
+  },
+  "fruit": {
+    "en": "Fruit",
+    "de": "Obst",
+    "fr": "Fruit",
+    "nl": "Fruit",
+    "zh": "水果"
+  },
+  "apple": {
+    "en": "Apple",
+    "de": "Apfel",
+    "fr": "Pomme",
+    "nl": "Appel",
+    "zh": "苹果"
+  },
+  "banana": {
+    "en": "Banana",
+    "de": "Banane",
+    "fr": "Banane",
+    "nl": "Banaan",
+    "zh": "香蕉"
+  },
+  "orange": {
+    "en": "Orange",
+    "de": "Orange",
+    "fr": "Orange",
+    "nl": "Sinaasappel",
+    "zh": "橙子"
+  },
+  "salad": {
+    "en": "Salad",
+    "de": "Salat",
+    "fr": "Salade",
+    "nl": "Salade",
+    "zh": "沙拉"
+  },
+  "dessert": {
+    "en": "Dessert",
+    "de": "Nachtisch",
+    "fr": "Dessert",
+    "nl": "Nagerecht",
+    "zh": "甜品"
+  },
+  "tree": {
+    "en": "Tree",
+    "de": "Baum",
+    "fr": "Arbre",
+    "nl": "Boom",
+    "zh": "树"
+  },
+  "flower": {
+    "en": "Flower",
+    "de": "Blume",
+    "fr": "Fleur",
+    "nl": "Bloem",
+    "zh": "花"
+  },
+  "mountain": {
+    "en": "Mountain",
+    "de": "Berg",
+    "fr": "Montagne",
+    "nl": "Berg",
+    "zh": "山"
+  },
+  "sea": {
+    "en": "Sea",
+    "de": "Meer",
+    "fr": "Mer",
+    "nl": "Zee",
+    "zh": "海"
+  },
+  "beach": {
+    "en": "Beach",
+    "de": "Strand",
+    "fr": "Plage",
+    "nl": "Strand",
+    "zh": "海滩"
+  },
+  "forest": {
+    "en": "Forest",
+    "de": "Wald",
+    "fr": "Forêt",
+    "nl": "Bos",
+    "zh": "森林"
+  },
+  "lake": {
+    "en": "Lake",
+    "de": "See",
+    "fr": "Lac",
+    "nl": "Meer",
+    "zh": "湖"
+  },
+  "sunset": {
+    "en": "Sunset",
+    "de": "Sonnenuntergang",
+    "fr": "Coucher de soleil",
+    "nl": "Zonsondergang",
+    "zh": "日落"
+  },
+  "snow": {
+    "en": "Snow",
+    "de": "Schnee",
+    "fr": "Neige",
+    "nl": "Sneeuw",
+    "zh": "雪"
+  },
+  "sky": {
+    "en": "Sky",
+    "de": "Himmel",
+    "fr": "Ciel",
+    "nl": "Lucht",
+    "zh": "天空"
+  },
+  "landscape": {
+    "en": "Landscape",
+    "de": "Landschaft",
+    "fr": "Paysage",
+    "nl": "Landschap",
+    "zh": "风景"
+  },
+  "nature": {
+    "en": "Nature",
+    "de": "Natur",
+    "fr": "Nature",
+    "nl": "Natuur",
+    "zh": "自然"
+  },
+  "architecture": {
+    "en": "Architecture",
+    "de": "Architektur",
+    "fr": "Architecture",
+    "nl": "Architectuur",
+    "zh": "建筑"
+  },
+  "skyscraper": {
+    "en": "Skyscraper",
+    "de": "Wolkenkratzer",
+    "fr": "Gratte-ciel",
+    "nl": "Wolkenkrabber",
+    "zh": "摩天楼"
+  },
+  "bridge": {
+    "en": "Bridge",
+    "de": "Brücke",
+    "fr": "Pont",
+    "nl": "Brug",
+    "zh": "桥"
+  },
+  "house": {
+    "en": "House",
+    "de": "Haus",
+    "fr": "Maison",
+    "nl": "Huis",
+    "zh": "房子"
+  },
+  "landmark": {
+    "en": "Landmark",
+    "de": "Wahrzeichen",
+    "fr": "Monument",
+    "nl": "Bezienswaardigheid",
+    "zh": "地标"
+  },
+  "city": {
+    "en": "City",
+    "de": "Stadt",
+    "fr": "Ville",
+    "nl": "Stad",
+    "zh": "城市"
+  },
+  "night": {
+    "en": "Night",
+    "de": "Nacht",
+    "fr": "Nuit",
+    "nl": "Nacht",
+    "zh": "夜晚"
+  },
+  "phone": {
+    "en": "Phone",
+    "de": "Handy",
+    "fr": "Téléphone",
+    "nl": "Telefoon",
+    "zh": "手机"
+  },
+  "laptop": {
+    "en": "Laptop",
+    "de": "Laptop",
+    "fr": "Ordinateur portable",
+    "nl": "Laptop",
+    "zh": "笔记本"
+  },
+  "tv": {
+    "en": "Television",
+    "de": "Fernseher",
+    "fr": "Télévision",
+    "nl": "Televisie",
+    "zh": "电视"
+  },
+  "keyboard": {
+    "en": "Keyboard",
+    "de": "Tastatur",
+    "fr": "Clavier",
+    "nl": "Toetsenbord",
+    "zh": "键盘"
+  },
+  "bottle": {
+    "en": "Bottle",
+    "de": "Flasche",
+    "fr": "Bouteille",
+    "nl": "Fles",
+    "zh": "瓶子"
+  },
+  "cup": {
+    "en": "Cup",
+    "de": "Tasse",
+    "fr": "Tasse",
+    "nl": "Kop",
+    "zh": "杯子"
+  },
+  "bowl": {
+    "en": "Bowl",
+    "de": "Schüssel",
+    "fr": "Bol",
+    "nl": "Kom",
+    "zh": "碗"
+  },
+  "chair": {
+    "en": "Chair",
+    "de": "Stuhl",
+    "fr": "Chaise",
+    "nl": "Stoel",
+    "zh": "椅子"
+  },
+  "couch": {
+    "en": "Couch",
+    "de": "Sofa",
+    "fr": "Canapé",
+    "nl": "Bank",
+    "zh": "沙发"
+  },
+  "bed": {
+    "en": "Bed",
+    "de": "Bett",
+    "fr": "Lit",
+    "nl": "Bed",
+    "zh": "床"
+  },
+  "dining_table": {
+    "en": "Dining table",
+    "de": "Esstisch",
+    "fr": "Table à manger",
+    "nl": "Eettafel",
+    "zh": "餐桌"
+  },
+  "potted_plant": {
+    "en": "Potted plant",
+    "de": "Topfpflanze",
+    "fr": "Plante en pot",
+    "nl": "Kamerplant",
+    "zh": "盆栽"
+  },
+  "clock": {
+    "en": "Clock",
+    "de": "Uhr",
+    "fr": "Horloge",
+    "nl": "Klok",
+    "zh": "钟"
+  },
+  "vase": {
+    "en": "Vase",
+    "de": "Vase",
+    "fr": "Vase",
+    "nl": "Vaas",
+    "zh": "花瓶"
+  },
+  "book_stack": {
+    "en": "Books",
+    "de": "Bücher",
+    "fr": "Livres",
+    "nl": "Boeken",
+    "zh": "书籍"
+  },
+  "teddy_bear": {
+    "en": "Teddy bear",
+    "de": "Teddybär",
+    "fr": "Ours en peluche",
+    "nl": "Teddybeer",
+    "zh": "泰迪熊"
+  },
+  "sports_ball": {
+    "en": "Ball",
+    "de": "Ball",
+    "fr": "Ballon",
+    "nl": "Bal",
+    "zh": "球"
+  },
+  "skateboard": {
+    "en": "Skateboard",
+    "de": "Skateboard",
+    "fr": "Skateboard",
+    "nl": "Skateboard",
+    "zh": "滑板"
+  },
+  "kite": {
+    "en": "Kite",
+    "de": "Drachen",
+    "fr": "Cerf-volant",
+    "nl": "Vlieger",
+    "zh": "风筝"
+  },
+  "cinematic": {
+    "en": "Cinematic",
+    "de": "Filmisch",
+    "fr": "Cinématographique",
+    "nl": "Cinematisch",
+    "zh": "电影感"
+  },
+  "wallpaper": {
+    "en": "Wallpaper",
+    "de": "Hintergrundbild",
+    "fr": "Fond d'écran",
+    "nl": "Achtergrond",
+    "zh": "壁纸"
+  },
+  "video": {
+    "en": "Video",
+    "de": "Video",
+    "fr": "Vidéo",
+    "nl": "Video",
+    "zh": "视频"
+  },
+  "cell_phone": {
+    "en": "Mobile phone",
+    "de": "Mobiltelefon",
+    "fr": "Téléphone portable",
+    "nl": "Mobiel",
+    "zh": "手机"
+  },
+  "remote": {
+    "en": "Remote",
+    "de": "Fernbedienung",
+    "fr": "Télécommande",
+    "nl": "Afstandsbediening",
+    "zh": "遥控器"
+  },
+  "mouse": {
+    "en": "Computer mouse",
+    "de": "Maus",
+    "fr": "Souris",
+    "nl": "Muis",
+    "zh": "鼠标"
+  },
+  "keyboard_musical": {
+    "en": "Piano",
+    "de": "Klavier",
+    "fr": "Piano",
+    "nl": "Piano",
+    "zh": "钢琴"
+  },
+  "traffic_light": {
+    "en": "Traffic light",
+    "de": "Ampel",
+    "fr": "Feu tricolore",
+    "nl": "Verkeerslicht",
+    "zh": "红绿灯"
+  },
+  "bench": {
+    "en": "Bench",
+    "de": "Bank",
+    "fr": "Banc",
+    "nl": "Bankje",
+    "zh": "长凳"
+  },
+  "toilet": {
+    "en": "Toilet",
+    "de": "Toilette",
+    "fr": "Toilettes",
+    "nl": "Toilet",
+    "zh": "马桶"
+  },
+  "sink": {
+    "en": "Sink",
+    "de": "Spüle",
+    "fr": "Évier",
+    "nl": "Gootsteen",
+    "zh": "水槽"
+  },
+  "refrigerator": {
+    "en": "Refrigerator",
+    "de": "Kühlschrank",
+    "fr": "Réfrigérateur",
+    "nl": "Koelkast",
+    "zh": "冰箱"
+  },
+  "oven": {
+    "en": "Oven",
+    "de": "Ofen",
+    "fr": "Four",
+    "nl": "Oven",
+    "zh": "烤箱"
+  },
+  "microwave": {
+    "en": "Microwave",
+    "de": "Mikrowelle",
+    "fr": "Micro-ondes",
+    "nl": "Magnetron",
+    "zh": "微波炉"
+  },
+  "bottle_wine": {
+    "en": "Wine",
+    "de": "Wein",
+    "fr": "Vin",
+    "nl": "Wijn",
+    "zh": "葡萄酒"
+  },
+  "birthday": {
+    "en": "Birthday",
+    "de": "Geburtstag",
+    "fr": "Anniversaire",
+    "nl": "Verjaardag",
+    "zh": "生日"
+  },
+  "party": {
+    "en": "Party",
+    "de": "Party",
+    "fr": "Fête",
+    "nl": "Feest",
+    "zh": "派对"
+  },
+  "concert": {
+    "en": "Concert",
+    "de": "Konzert",
+    "fr": "Concert",
+    "nl": "Concert",
+    "zh": "演唱会"
+  },
+  "sport": {
+    "en": "Sport",
+    "de": "Sport",
+    "fr": "Sport",
+    "nl": "Sport",
+    "zh": "运动"
+  },
+  "wedding": {
+    "en": "Wedding",
+    "de": "Hochzeit",
+    "fr": "Mariage",
+    "nl": "Bruiloft",
+    "zh": "婚礼"
+  },
+  "videos": {
+    "en": "Videos",
+    "de": "Videos",
+    "fr": "Vidéos",
+    "nl": "Video's",
+    "zh": "视频"
+  },
+  "people": {
+    "en": "People",
+    "de": "Personen",
+    "fr": "Personnes",
+    "nl": "Mensen",
+    "zh": "人物"
+  },
+  "portraits": {
+    "en": "Portraits",
+    "de": "Porträts",
+    "fr": "Portraits",
+    "nl": "Portretten",
+    "zh": "肖像"
+  },
+  "animals": {
+    "en": "Animals",
+    "de": "Tiere",
+    "fr": "Animaux",
+    "nl": "Dieren",
+    "zh": "动物"
+  },
+  "vehicles": {
+    "en": "Vehicles",
+    "de": "Fahrzeuge",
+    "fr": "Véhicules",
+    "nl": "Voertuigen",
+    "zh": "交通工具"
+  },
+  "landscapes": {
+    "en": "Landscapes",
+    "de": "Landschaften",
+    "fr": "Paysages",
+    "nl": "Landschappen",
+    "zh": "风景"
+  },
+  "travel": {
+    "en": "Travel",
+    "de": "Reisen",
+    "fr": "Voyage",
+    "nl": "Reizen",
+    "zh": "旅行"
+  },
+  "documents": {
+    "en": "Documents",
+    "de": "Dokumente",
+    "fr": "Documents",
+    "nl": "Documenten",
+    "zh": "文档"
+  },
+  "receipts": {
+    "en": "Receipts",
+    "de": "Belege",
+    "fr": "Reçus",
+    "nl": "Bonnetjes",
+    "zh": "收据"
+  },
+  "screenshots": {
+    "en": "Screenshots",
+    "de": "Screenshots",
+    "fr": "Captures d'écran",
+    "nl": "Schermafbeeldingen",
+    "zh": "截图"
+  },
+  "chats": {
+    "en": "Chats",
+    "de": "Chats",
+    "fr": "Discussions",
+    "nl": "Chats",
+    "zh": "聊天"
+  },
+  "wallpapers": {
+    "en": "Wallpapers",
+    "de": "Hintergründe",
+    "fr": "Fonds d'écran",
+    "nl": "Achtergronden",
+    "zh": "壁纸"
+  },
+  "memes": {
+    "en": "Memes",
+    "de": "Memes",
+    "fr": "Mèmes",
+    "nl": "Memes",
+    "zh": "梗图"
+  },
+  "fun": {
+    "en": "Fun",
+    "de": "Spaß",
+    "fr": "Fun",
+    "nl": "Plezier",
+    "zh": "趣事"
+  },
+  "ids": {
+    "en": "IDs",
+    "de": "Ausweise",
+    "fr": "Pièces d'identité",
+    "nl": "ID-bewijzen",
+    "zh": "证件"
+  }
 }

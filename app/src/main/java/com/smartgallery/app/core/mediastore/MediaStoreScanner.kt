@@ -259,6 +259,12 @@ class MediaStoreScanner @Inject constructor(
         val country: String? = null
     )
 
+    fun isScreenshotPath(path: String?): Boolean {
+        if (path == null) return false
+        val lower = path.lowercase(Locale.US)
+        return lower.contains("screenshot") || lower.contains("screen_shot") || lower.contains("screencapture")
+    }
+
     companion object {
         private const val TAG = "MediaStoreScanner"
         private val baseProjection = arrayOf(

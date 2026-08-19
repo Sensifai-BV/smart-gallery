@@ -3,104 +3,236 @@
     {
       "key": "videos",
       "prompts": [
-        "a video", "moving images", "a movie clip", "cinematic video", "video recording",
-        "footage from a camera", "a short film", "recorded video", "video clip", "a scene from a video"
+        "a video recording or movie clip with motion blur",
+        "camera footage from a video file",
+        "a paused video frame from a recording"
       ]
     },
     {
       "key": "people",
       "prompts": [
-        "a person", "a portrait of a person", "a group of people", "a selfie", "human face",
-        "a man", "a woman", "a child", "a baby", "people standing", "people sitting",
-        "a crowd of people", "someone smiling", "a close up of a face", "friends together",
-        "family photo", "social gathering", "individual portrait", "human being"
+        "a photograph of real human people",
+        "portraits of living persons, faces and bodies",
+        "a family or friends photo of humans, not animals",
+        "a candid human gathering, not a meme overlay, not a chat screenshot",
+        "human beings in natural light, not printed on an exam paper",
+        "a portrait of a person",
+        "group of people",
+        "professional headshot",
+        "family photo",
+        "couple posing"
+      ]
+    },
+    {
+      "key": "portraits",
+      "prompts": [
+        "a close-up portrait of a human face",
+        "a studio or outdoor headshot of a person",
+        "a selfie portrait, not a document photo of an ID unless it is the subject"
       ]
     },
     {
       "key": "animals",
       "prompts": [
-        "a dog", "a cat", "a pet", "wildlife", "a bird", "an animal",
-        "a puppy", "a kitten", "a domestic animal", "a golden retriever", "a german shepherd",
-        "a tabby cat", "a lion", "a tiger", "a horse", "a cow", "a sheep", "a pig",
-        "animals in nature", "a furry friend", "fauna", "creature"
-      ]
-    },
-    {
-      "key": "screenshots",
-      "prompts": [
-        "a screenshot", "phone screen capture", "user interface with status bar", "app settings page",
-        "mobile website screenshot", "system notification", "android ui", "ios ui",
-        "capture of a mobile application", "digital screen", "interface design", "software UI"
-      ]
-    },
-    {
-      "key": "chats",
-      "prompts": [
-        "a chat conversation", "whatsapp messages", "telegram chat", "text message bubbles",
-        "mobile chat interface", "instant messaging", "conversation history", "chat window",
-        "wechat chat", "imessage", "messenger bubbles", "typing on a phone"
-      ]
-    },
-    {
-      "key": "documents",
-      "prompts": [
-        "a document", "a contract", "an invoice", "a white paper with text", "a scanned page",
-        "a PDF document", "official paper", "business document", "text heavy page",
-        "form to fill", "printed document", "legal paper", "report", "article"
-      ]
-    },
-    {
-      "key": "receipts",
-      "prompts": [
-        "a store receipt", "a bill", "a grocery list", "a shopping ticket",
-        "transaction record", "payment confirmation", "sales slip", "purchase receipt"
-      ]
-    },
-    {
-      "key": "ids",
-      "prompts": [
-        "an identity card", "a passport", "a drivers license", "a credit card",
-        "a membership card", "travel document", "official identification", "plastic card ID",
-        "identification document", "government issued ID"
-      ]
-    },
-    {
-      "key": "memes",
-      "prompts": [
-        "a funny meme", "an image with impact font text", "a reaction image", "comic strip",
-        "internet humor", "social media joke", "humorous picture", "dank meme",
-        "meme with large text overlays", "funny internet culture image"
-      ]
-    },
-    {
-      "key": "fashion",
-      "prompts": [
-        "a person wearing stylish clothes", "an outfit", "street style fashion", "shoes",
-        "a handbag", "clothing items", "sneakers", "a jacket", "a dress", "accessories",
-        "model posing in fashion", "apparel", "wardrobe", "style and beauty"
-      ]
-    },
-    {
-      "key": "food",
-      "prompts": [
-        "a plate of food", "a meal", "delicious cuisine", "restaurant food", "cooking",
-        "beverage", "dessert", "fruit", "vegetables", "breakfast", "lunch", "dinner",
-        "gourmet dish", "snack", "tasty food"
+        "a living animal such as a dog, cat, bird or wildlife",
+        "pets or wild fauna with fur, feathers or scales",
+        "an animal photograph, not a person, not a shirt print, not a paper document",
+        "wildlife or domestic animals, not a bank receipt, not a car",
+        "a photo of a dog",
+        "a cute cat",
+        "wild animal in nature",
+        "pet at home",
+        "zoo animal"
       ]
     },
     {
       "key": "vehicles",
       "prompts": [
-        "a car", "a truck", "a motorcycle", "a bicycle", "an airplane", "a boat", "a vehicle",
-        "automobile", "bus", "train", "suv", "sedan", "sports car", "traffic", "transportation"
+        "real motor vehicles on a road: cars, trucks, buses, bikes",
+        "transportation machines with wheels, wings or hulls",
+        "an automobile exterior with tires, not a text document, not a receipt",
+        "vehicles outdoors, metal and glass, not clothing, not paper",
+        "a car on the road",
+        "motorcycle",
+        "airplane in the sky",
+        "train at a station",
+        "vehicle interior of a real car"
+      ]
+    },
+    {
+      "key": "food",
+      "prompts": [
+        "edible food meals, dishes, drinks and desserts",
+        "a restaurant plate or home-cooked meal",
+        "cuisine photography, not a receipt listing food prices",
+        "a plate of delicious food",
+        "dessert and cake",
+        "pizza slice",
+        "cup of coffee",
+        "street food"
       ]
     },
     {
       "key": "nature",
       "prompts": [
-        "a landscape", "mountains", "a forest", "a beach with ocean", "sunset in nature",
-        "flowers", "a park", "trees", "a river", "lake", "scenic view", "outdoors",
-        "wilderness", "natural environment", "greenery"
+        "outdoor nature: trees, mountains, water, sky, plants",
+        "a natural landscape without dominant UI or paper text",
+        "forest with trees",
+        "mountains and peaks",
+        "beach and ocean",
+        "waterfall in the woods",
+        "starry night sky"
+      ]
+    },
+    {
+      "key": "landscapes",
+      "prompts": [
+        "a wide scenic landscape vista",
+        "panoramic outdoor scenery, mountains, sea or fields"
+      ]
+    },
+    {
+      "key": "travel",
+      "prompts": [
+        "travel photography: landmarks, airports, hotels, trips",
+        "vacation photos in a foreign city or tourist site"
+      ]
+    },
+    {
+      "key": "documents",
+      "prompts": [
+        "paper documents, contracts, exams, invoices, printed text pages",
+        "a photographed or scanned sheet of paper full of writing",
+        "official paperwork, not a car, not an animal, not a landscape",
+        "dense typographic text on white paper, A4 or letter size",
+        "exam sheets, forms, letters, PDFs photographed from above",
+        "a contract page",
+        "printed A4 text",
+        "PDF page",
+        "homework sheet",
+        "legal agreement text"
+      ]
+    },
+    {
+      "key": "receipts",
+      "prompts": [
+        "store receipts and bills with prices and totals",
+        "thermal paper slips or digital payment receipts",
+        "a transaction record, not an animal, not a vehicle"
+      ]
+    },
+    {
+      "key": "screenshots",
+      "prompts": [
+        "a digital screenshot of a phone or computer screen",
+        "UI chrome, status bar, app interface, pixel-sharp edges",
+        "screen capture, not a camera photo of a landscape",
+        "Android status bar and navigation bar",
+        "iOS screenshot",
+        "settings page screenshot",
+        "app UI chrome",
+        "notification shade screenshot",
+        "lock screen screenshot",
+        "home screen with icons"
+      ]
+    },
+    {
+      "key": "chats",
+      "prompts": [
+        "messaging app conversations with chat bubbles",
+        "WhatsApp, Telegram, iMessage, SMS or WeChat threads",
+        "a chat screenshot, not a paper letter, not a group portrait",
+        "iMessage chat bubbles",
+        "SMS thread",
+        "messaging keyboard visible",
+        "WhatsApp group chat",
+        "Discord chat screenshot",
+        "Slack channel conversation"
+      ]
+    },
+    {
+      "key": "wallpapers",
+      "prompts": [
+        "an aesthetic high-resolution image suitable as phone wallpaper",
+        "minimal composition with negative space for a lock screen"
+      ]
+    },
+    {
+      "key": "memes",
+      "prompts": [
+        "internet memes with overlay captions and reaction faces",
+        "funny viral images with bold text, not formal documents",
+        "humor images from social media, impact font or comic panels",
+        "impact font caption meme",
+        "comic panel meme",
+        "image with large white text on top and bottom",
+        "twitter screenshot meme"
+      ]
+    },
+    {
+      "key": "fun",
+      "prompts": [
+        "people having fun, parties, silly candid moments",
+        "celebration and laughter, not a formal document"
+      ]
+    },
+    {
+      "key": "classroom",
+      "prompts": [
+        "classrooms, lecture halls, whiteboards, school lessons",
+        "students, desks, teaching boards, educational slides",
+        "a classroom with desks",
+        "students in a lecture hall",
+        "a projector slide in a classroom",
+        "university lecture room",
+        "educational presentation slide"
+      ]
+    },
+    {
+      "key": "fashion",
+      "prompts": [
+        "clothing, outfits, shoes and wearable fashion garments",
+        "shirts, dresses, jackets, jeans — fabric clothes, not umbrellas",
+        "street style and wardrobe photos, not birds, not cars, not receipts",
+        "apparel product photos on hangers or worn by people",
+        "a full outfit photo",
+        "clothing product photo",
+        "OOTD mirror selfie",
+        "fashion lookbook",
+        "clothing store display"
+      ]
+    },
+    {
+      "key": "whiteboard",
+      "prompts": [
+        "a whiteboard with writing",
+        "notes on a dry-erase board",
+        "a blackboard with chalk",
+        "diagram on a whiteboard",
+        "math equations on a board",
+        "office whiteboard with brainstorming"
+      ]
+    },
+    {
+      "key": "ids",
+      "prompts": [
+        "a national ID card",
+        "driver's license",
+        "passport photo page",
+        "employee badge",
+        "government issued identity document"
+      ]
+    },
+    {
+      "key": "architecture",
+      "prompts": [
+        "a tall skyscraper",
+        "modern building design",
+        "historical monument",
+        "city skyline",
+        "house facade",
+        "bridge construction",
+        "architectural detail"
       ]
     }
   ]

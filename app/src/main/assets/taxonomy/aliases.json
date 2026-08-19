@@ -1,12 +1,1236 @@
 {
-  "dog": ["dog", "hund", "chien", "hond", "狗"],
-  "cat": ["cat", "katze", "chat", "kat", "猫"],
-  "car": ["car", "auto", "voiture", "汽车"],
-  "food": ["food", "essen", "nourriture", "voedsel", "食物"],
-  "document": ["document", "dokument", "文档"],
-  "receipt": ["receipt", "beleg", "quittance", "bon", "收据"],
-  "screenshot": ["screenshot", "bildschirmfoto", "capture d'écran", "schermafbeelding", "截图"],
-  "meme": ["meme", "mème", "表情包"],
-  "whiteboard": ["whiteboard", "tableau blanc", "witbord", "白板"],
-  "chat": ["chat", "discussion", "gesprek", "聊天"]
+  "person": [
+    "person",
+    "personne",
+    "persoon",
+    "人物",
+    "people",
+    "human",
+    "man",
+    "woman",
+    "guy",
+    "girl",
+    "someone",
+    "mensch",
+    "menschen",
+    "mann",
+    "frau",
+    "personen",
+    "personnes",
+    "homme",
+    "femme",
+    "mensen",
+    "vrouw",
+    "人",
+    "男人",
+    "女人",
+    "人类"
+  ],
+  "portrait": [
+    "portrait",
+    "porträt",
+    "portret",
+    "肖像",
+    "headshot",
+    "closeup face",
+    "人像",
+    "头像"
+  ],
+  "selfie": [
+    "selfie",
+    "自拍",
+    "selfies",
+    "mirror selfie",
+    "selphie",
+    "自拍照"
+  ],
+  "baby": [
+    "baby",
+    "bébé",
+    "婴儿",
+    "infant",
+    "newborn",
+    "säugling",
+    "zuigeling",
+    "宝宝",
+    "新生儿"
+  ],
+  "crowd": [
+    "crowd",
+    "menschenmenge",
+    "foule",
+    "menigte",
+    "人群",
+    "audience",
+    "menge",
+    "观众"
+  ],
+  "hands": [
+    "hands",
+    "hände",
+    "mains",
+    "handen",
+    "手",
+    "hand"
+  ],
+  "dog": [
+    "dog",
+    "hund",
+    "chien",
+    "hond",
+    "狗",
+    "dogs",
+    "puppy",
+    "puppies",
+    "canine",
+    "hunde",
+    "welpe",
+    "chiens",
+    "chiot",
+    "honden",
+    "小狗",
+    "犬"
+  ],
+  "cat": [
+    "cat",
+    "katze",
+    "chat",
+    "kat",
+    "猫",
+    "cats",
+    "kitten",
+    "feline",
+    "katzen",
+    "kätzchen",
+    "chats",
+    "chaton",
+    "katten",
+    "poes",
+    "小猫",
+    "猫咪"
+  ],
+  "bird": [
+    "bird",
+    "vogel",
+    "oiseau",
+    "鸟",
+    "birds",
+    "avian",
+    "vögel",
+    "oiseaux",
+    "vogels",
+    "飞鸟",
+    "小鸟"
+  ],
+  "horse": [
+    "horse",
+    "pferd",
+    "cheval",
+    "paard",
+    "马",
+    "horses",
+    "equine",
+    "pferde",
+    "chevaux",
+    "paarden"
+  ],
+  "sheep": [
+    "sheep",
+    "schaf",
+    "mouton",
+    "schaap",
+    "羊",
+    "lamb",
+    "绵羊"
+  ],
+  "cow": [
+    "cow",
+    "kuh",
+    "vache",
+    "koe",
+    "牛",
+    "cattle",
+    "奶牛"
+  ],
+  "elephant": [
+    "elephant",
+    "elefant",
+    "éléphant",
+    "olifant",
+    "大象",
+    "象"
+  ],
+  "bear": [
+    "bear",
+    "bär",
+    "ours",
+    "beer",
+    "熊"
+  ],
+  "zebra": [
+    "zebra",
+    "zèbre",
+    "斑马"
+  ],
+  "giraffe": [
+    "giraffe",
+    "girafe",
+    "长颈鹿"
+  ],
+  "animal": [
+    "animal",
+    "tier",
+    "dier",
+    "动物",
+    "wildlife",
+    "pet",
+    "fauna",
+    "wildtier",
+    "huisdier",
+    "宠物",
+    "野生动物"
+  ],
+  "fish": [
+    "fish",
+    "fisch",
+    "poisson",
+    "vis",
+    "鱼"
+  ],
+  "rabbit": [
+    "rabbit",
+    "kaninchen",
+    "lapin",
+    "konijn",
+    "兔子",
+    "bunny"
+  ],
+  "insect": [
+    "insect",
+    "insekt",
+    "insecte",
+    "昆虫",
+    "虫子"
+  ],
+  "car": [
+    "car",
+    "auto",
+    "voiture",
+    "汽车",
+    "cars",
+    "automobile",
+    "sedan",
+    "suv",
+    "wagen",
+    "voitures",
+    "轿车",
+    "小车"
+  ],
+  "truck": [
+    "truck",
+    "lkw",
+    "camion",
+    "vrachtwagen",
+    "卡车",
+    "lorry",
+    "货车"
+  ],
+  "bus": [
+    "bus",
+    "公交车",
+    "autobus",
+    "coach",
+    "巴士"
+  ],
+  "motorcycle": [
+    "motorcycle",
+    "motorrad",
+    "moto",
+    "motor",
+    "摩托车",
+    "motorbike"
+  ],
+  "bicycle": [
+    "bicycle",
+    "fahrrad",
+    "vélo",
+    "fiets",
+    "自行车",
+    "bike",
+    "cycle",
+    "单车"
+  ],
+  "train": [
+    "train",
+    "zug",
+    "trein",
+    "火车",
+    "lok",
+    "列车"
+  ],
+  "boat": [
+    "boat",
+    "boot",
+    "bateau",
+    "船",
+    "ship",
+    "yacht",
+    "游艇"
+  ],
+  "airplane": [
+    "airplane",
+    "flugzeug",
+    "avion",
+    "vliegtuig",
+    "飞机",
+    "plane",
+    "aircraft",
+    "jet"
+  ],
+  "vehicle": [
+    "vehicle",
+    "fahrzeug",
+    "véhicule",
+    "voertuig",
+    "车辆",
+    "交通工具"
+  ],
+  "shirt": [
+    "shirt",
+    "hemd",
+    "chemise",
+    "overhemd",
+    "衬衫",
+    "button-down",
+    "blouse",
+    "衬衣"
+  ],
+  "tshirt": [
+    "t-shirt",
+    "t恤",
+    "tshirt",
+    "tee",
+    "t shirt",
+    "短袖"
+  ],
+  "outfit": [
+    "outfit",
+    "tenue",
+    "穿搭",
+    "look",
+    "ootd",
+    "ensemble",
+    "kledingset",
+    "造型"
+  ],
+  "dress": [
+    "dress",
+    "kleid",
+    "robe",
+    "jurk",
+    "连衣裙",
+    "gown",
+    "裙子"
+  ],
+  "jacket": [
+    "jacket",
+    "jacke",
+    "veste",
+    "jas",
+    "夹克",
+    "coat",
+    "blazer",
+    "manteau",
+    "外套",
+    "大衣"
+  ],
+  "jeans": [
+    "jeans",
+    "jean",
+    "spijkerbroek",
+    "牛仔裤",
+    "denim",
+    "hose",
+    "pantalon",
+    "broek",
+    "裤子"
+  ],
+  "hoodie": [
+    "hoodie",
+    "kapuzenpullover",
+    "sweat à capuche",
+    "连帽衫",
+    "hoody",
+    "sweatshirt",
+    "卫衣"
+  ],
+  "sweater": [
+    "sweater",
+    "pullover",
+    "pull",
+    "trui",
+    "毛衣",
+    "jumper"
+  ],
+  "skirt": [
+    "skirt",
+    "rock",
+    "jupe",
+    "rok",
+    "短裙",
+    "半身裙"
+  ],
+  "pants": [
+    "pants",
+    "hose",
+    "pantalon",
+    "broek",
+    "长裤",
+    "trousers"
+  ],
+  "shoes": [
+    "shoes",
+    "schuhe",
+    "chaussures",
+    "schoenen",
+    "鞋",
+    "shoe",
+    "footwear",
+    "鞋子"
+  ],
+  "sneakers": [
+    "sneakers",
+    "sneaker",
+    "baskets",
+    "运动鞋",
+    "trainers",
+    "kicks",
+    "球鞋"
+  ],
+  "boots": [
+    "boots",
+    "stiefel",
+    "bottes",
+    "laarzen",
+    "靴子"
+  ],
+  "hat": [
+    "hat",
+    "hut",
+    "chapeau",
+    "hoed",
+    "帽子",
+    "cap",
+    "mütze",
+    "casquette",
+    "pet"
+  ],
+  "scarf": [
+    "scarf",
+    "schal",
+    "écharpe",
+    "sjaal",
+    "围巾"
+  ],
+  "glasses": [
+    "glasses",
+    "brille",
+    "lunettes",
+    "bril",
+    "眼镜",
+    "eyeglasses"
+  ],
+  "fashion": [
+    "fashion",
+    "mode",
+    "时装",
+    "clothing",
+    "apparel",
+    "clothes",
+    "kleidung",
+    "vêtements",
+    "kleding",
+    "服装",
+    "服饰"
+  ],
+  "tie": [
+    "tie",
+    "krawatte",
+    "cravate",
+    "stropdas",
+    "领带",
+    "necktie"
+  ],
+  "handbag": [
+    "handbag",
+    "handtasche",
+    "sac à main",
+    "handtas",
+    "手提包",
+    "purse",
+    "包包"
+  ],
+  "umbrella": [
+    "umbrella",
+    "regenschirm",
+    "parapluie",
+    "paraplu",
+    "雨伞",
+    "parasol",
+    "伞"
+  ],
+  "suitcase": [
+    "suitcase",
+    "koffer",
+    "valise",
+    "行李箱",
+    "luggage",
+    "行李"
+  ],
+  "backpack": [
+    "backpack",
+    "rucksack",
+    "sac à dos",
+    "rugzak",
+    "背包"
+  ],
+  "document": [
+    "document",
+    "dokument",
+    "文档",
+    "documents",
+    "paper",
+    "page",
+    "pdf",
+    "papier",
+    "documenten",
+    "文件",
+    "纸张",
+    "文稿"
+  ],
+  "exam_paper": [
+    "exam",
+    "prüfung",
+    "examen",
+    "试卷",
+    "test",
+    "quiz",
+    "homework",
+    "worksheet",
+    "klausur",
+    "hausaufgabe",
+    "devoir",
+    "toets",
+    "huiswerk",
+    "考试",
+    "测验",
+    "作业",
+    "试题"
+  ],
+  "receipt": [
+    "receipt",
+    "beleg",
+    "reçu",
+    "bon",
+    "收据",
+    "slip",
+    "quittung",
+    "ticket de caisse",
+    "bonnetje",
+    "小票"
+  ],
+  "invoice": [
+    "invoice",
+    "rechnung",
+    "facture",
+    "factuur",
+    "发票",
+    "账单"
+  ],
+  "contract": [
+    "contract",
+    "vertrag",
+    "contrat",
+    "合同",
+    "agreement",
+    "协议"
+  ],
+  "bank_transfer": [
+    "bank transfer",
+    "überweisung",
+    "virement",
+    "overschrijving",
+    "银行转账",
+    "bank",
+    "transfer",
+    "iban",
+    "swift",
+    "payment",
+    "转账",
+    "汇款",
+    "支付成功"
+  ],
+  "id_card": [
+    "id card",
+    "ausweis",
+    "carte d'identité",
+    "id-kaart",
+    "身份证",
+    "id",
+    "identity card",
+    "personalausweis",
+    "证件"
+  ],
+  "passport": [
+    "passport",
+    "reisepass",
+    "passeport",
+    "paspoort",
+    "护照"
+  ],
+  "drivers_license": [
+    "driver's license",
+    "führerschein",
+    "permis de conduire",
+    "rijbewijs",
+    "驾驶证",
+    "license",
+    "permis",
+    "驾照"
+  ],
+  "credit_card": [
+    "bank card",
+    "bankkarte",
+    "carte bancaire",
+    "bankpas",
+    "银行卡",
+    "credit card",
+    "debit card",
+    "信用卡"
+  ],
+  "book": [
+    "book",
+    "buch",
+    "livre",
+    "boek",
+    "书",
+    "书籍"
+  ],
+  "newspaper": [
+    "newspaper",
+    "zeitung",
+    "journal",
+    "krant",
+    "报纸"
+  ],
+  "slide": [
+    "slide",
+    "folie",
+    "diapositive",
+    "dia",
+    "幻灯片",
+    "powerpoint",
+    "keynote",
+    "ppt"
+  ],
+  "screenshot": [
+    "screenshot",
+    "capture d'écran",
+    "schermafbeelding",
+    "截图",
+    "screen capture",
+    "bildschirmfoto",
+    "截屏"
+  ],
+  "chat_screenshot": [
+    "chat",
+    "discussion",
+    "聊天",
+    "whatsapp",
+    "telegram",
+    "imessage",
+    "sms",
+    "wechat",
+    "messenger",
+    "nachricht",
+    "gesprek",
+    "微信",
+    "短信",
+    "对话"
+  ],
+  "meme": [
+    "meme",
+    "mème",
+    "梗图",
+    "memes",
+    "dank",
+    "表情包",
+    "梗"
+  ],
+  "infographic": [
+    "infographic",
+    "infografik",
+    "infographie",
+    "信息图"
+  ],
+  "whiteboard": [
+    "whiteboard",
+    "tableau blanc",
+    "白板",
+    "dry-erase",
+    "witbord"
+  ],
+  "blackboard": [
+    "blackboard",
+    "tafel",
+    "tableau noir",
+    "schoolbord",
+    "黑板",
+    "chalkboard"
+  ],
+  "classroom": [
+    "classroom",
+    "klassenzimmer",
+    "salle de classe",
+    "klaslokaal",
+    "教室",
+    "lecture hall",
+    "课堂"
+  ],
+  "food": [
+    "food",
+    "essen",
+    "nourriture",
+    "eten",
+    "食物",
+    "meal",
+    "dish",
+    "cuisine",
+    "gericht",
+    "repas",
+    "gerecht",
+    "美食",
+    "菜"
+  ],
+  "pizza": [
+    "pizza",
+    "披萨",
+    "比萨"
+  ],
+  "cake": [
+    "cake",
+    "kuchen",
+    "gâteau",
+    "taart",
+    "蛋糕"
+  ],
+  "burger": [
+    "burger",
+    "汉堡",
+    "hamburger"
+  ],
+  "sandwich": [
+    "sandwich",
+    "broodje",
+    "三明治"
+  ],
+  "sushi": [
+    "sushi",
+    "寿司"
+  ],
+  "coffee": [
+    "coffee",
+    "kaffee",
+    "café",
+    "koffie",
+    "咖啡",
+    "espresso"
+  ],
+  "drink": [
+    "drink",
+    "getränk",
+    "boisson",
+    "drank",
+    "饮料",
+    "beverage"
+  ],
+  "fruit": [
+    "fruit",
+    "obst",
+    "水果"
+  ],
+  "apple": [
+    "apple",
+    "apfel",
+    "pomme",
+    "appel",
+    "苹果"
+  ],
+  "banana": [
+    "banana",
+    "banane",
+    "banaan",
+    "香蕉"
+  ],
+  "orange": [
+    "orange",
+    "sinaasappel",
+    "橙子",
+    "orange fruit",
+    "apfelsine",
+    "橘子"
+  ],
+  "salad": [
+    "salad",
+    "salat",
+    "salade",
+    "沙拉"
+  ],
+  "dessert": [
+    "dessert",
+    "nachtisch",
+    "nagerecht",
+    "甜品",
+    "甜点"
+  ],
+  "tree": [
+    "tree",
+    "baum",
+    "arbre",
+    "boom",
+    "树",
+    "trees",
+    "树木"
+  ],
+  "flower": [
+    "flower",
+    "blume",
+    "fleur",
+    "bloem",
+    "花",
+    "flowers",
+    "花朵"
+  ],
+  "mountain": [
+    "mountain",
+    "berg",
+    "montagne",
+    "山",
+    "peak",
+    "山峰"
+  ],
+  "sea": [
+    "sea",
+    "meer",
+    "mer",
+    "zee",
+    "海",
+    "ocean",
+    "ozean",
+    "océan",
+    "海洋"
+  ],
+  "beach": [
+    "beach",
+    "strand",
+    "plage",
+    "海滩",
+    "沙滩"
+  ],
+  "forest": [
+    "forest",
+    "wald",
+    "forêt",
+    "bos",
+    "森林",
+    "woods"
+  ],
+  "lake": [
+    "lake",
+    "see",
+    "lac",
+    "meer",
+    "湖"
+  ],
+  "sunset": [
+    "sunset",
+    "sonnenuntergang",
+    "coucher de soleil",
+    "zonsondergang",
+    "日落",
+    "sunrise",
+    "日出"
+  ],
+  "snow": [
+    "snow",
+    "schnee",
+    "neige",
+    "sneeuw",
+    "雪"
+  ],
+  "sky": [
+    "sky",
+    "himmel",
+    "ciel",
+    "lucht",
+    "天空"
+  ],
+  "landscape": [
+    "landscape",
+    "landschaft",
+    "paysage",
+    "landschap",
+    "风景",
+    "scenery",
+    "景色"
+  ],
+  "nature": [
+    "nature",
+    "natur",
+    "natuur",
+    "自然",
+    "outdoors",
+    "户外"
+  ],
+  "architecture": [
+    "architecture",
+    "architektur",
+    "architectuur",
+    "建筑",
+    "building"
+  ],
+  "skyscraper": [
+    "skyscraper",
+    "wolkenkratzer",
+    "gratte-ciel",
+    "wolkenkrabber",
+    "摩天楼"
+  ],
+  "bridge": [
+    "bridge",
+    "brücke",
+    "pont",
+    "brug",
+    "桥"
+  ],
+  "house": [
+    "house",
+    "haus",
+    "maison",
+    "huis",
+    "房子",
+    "home",
+    "住宅"
+  ],
+  "landmark": [
+    "landmark",
+    "wahrzeichen",
+    "monument",
+    "bezienswaardigheid",
+    "地标",
+    "名胜"
+  ],
+  "city": [
+    "city",
+    "stadt",
+    "ville",
+    "stad",
+    "城市",
+    "skyline",
+    "天际线"
+  ],
+  "night": [
+    "night",
+    "nacht",
+    "nuit",
+    "夜晚",
+    "夜景"
+  ],
+  "phone": [
+    "phone",
+    "handy",
+    "téléphone",
+    "telefoon",
+    "手机",
+    "smartphone"
+  ],
+  "laptop": [
+    "laptop",
+    "ordinateur portable",
+    "笔记本",
+    "notebook",
+    "电脑"
+  ],
+  "tv": [
+    "television",
+    "fernseher",
+    "télévision",
+    "televisie",
+    "电视",
+    "tv",
+    "monitor"
+  ],
+  "keyboard": [
+    "keyboard",
+    "tastatur",
+    "clavier",
+    "toetsenbord",
+    "键盘"
+  ],
+  "bottle": [
+    "bottle",
+    "flasche",
+    "bouteille",
+    "fles",
+    "瓶子"
+  ],
+  "cup": [
+    "cup",
+    "tasse",
+    "kop",
+    "杯子",
+    "mug"
+  ],
+  "bowl": [
+    "bowl",
+    "schüssel",
+    "bol",
+    "kom",
+    "碗"
+  ],
+  "chair": [
+    "chair",
+    "stuhl",
+    "chaise",
+    "stoel",
+    "椅子"
+  ],
+  "couch": [
+    "couch",
+    "sofa",
+    "canapé",
+    "bank",
+    "沙发"
+  ],
+  "bed": [
+    "bed",
+    "bett",
+    "lit",
+    "床"
+  ],
+  "dining_table": [
+    "dining table",
+    "esstisch",
+    "table à manger",
+    "eettafel",
+    "餐桌",
+    "table",
+    "tafel"
+  ],
+  "potted_plant": [
+    "potted plant",
+    "topfpflanze",
+    "plante en pot",
+    "kamerplant",
+    "盆栽",
+    "plant",
+    "houseplant",
+    "plante",
+    "绿植"
+  ],
+  "clock": [
+    "clock",
+    "uhr",
+    "horloge",
+    "klok",
+    "钟",
+    "时钟"
+  ],
+  "vase": [
+    "vase",
+    "vaas",
+    "花瓶"
+  ],
+  "book_stack": [
+    "books",
+    "bücher",
+    "livres",
+    "boeken",
+    "书籍"
+  ],
+  "teddy_bear": [
+    "teddy bear",
+    "teddybär",
+    "ours en peluche",
+    "teddybeer",
+    "泰迪熊",
+    "teddy",
+    "peluche"
+  ],
+  "sports_ball": [
+    "ball",
+    "ballon",
+    "bal",
+    "球",
+    "football",
+    "soccer",
+    "basketball"
+  ],
+  "skateboard": [
+    "skateboard",
+    "滑板"
+  ],
+  "kite": [
+    "kite",
+    "drachen",
+    "cerf-volant",
+    "vlieger",
+    "风筝"
+  ],
+  "cinematic": [
+    "cinematic",
+    "filmisch",
+    "cinématographique",
+    "cinematisch",
+    "电影感",
+    "filmic"
+  ],
+  "wallpaper": [
+    "wallpaper",
+    "hintergrundbild",
+    "fond d'écran",
+    "achtergrond",
+    "壁纸",
+    "背景图"
+  ],
+  "video": [
+    "video",
+    "vidéo",
+    "视频",
+    "clip",
+    "footage"
+  ],
+  "cell_phone": [
+    "mobile phone",
+    "mobiltelefon",
+    "téléphone portable",
+    "mobiel",
+    "手机",
+    "cellphone",
+    "mobile",
+    "handy",
+    "portable"
+  ],
+  "remote": [
+    "remote",
+    "fernbedienung",
+    "télécommande",
+    "afstandsbediening",
+    "遥控器"
+  ],
+  "mouse": [
+    "computer mouse",
+    "maus",
+    "souris",
+    "muis",
+    "鼠标",
+    "mouse"
+  ],
+  "keyboard_musical": [
+    "piano",
+    "klavier",
+    "钢琴",
+    "keyboard instrument"
+  ],
+  "traffic_light": [
+    "traffic light",
+    "ampel",
+    "feu tricolore",
+    "verkeerslicht",
+    "红绿灯",
+    "feu"
+  ],
+  "bench": [
+    "bench",
+    "bank",
+    "banc",
+    "bankje",
+    "长凳",
+    "parkbank"
+  ],
+  "toilet": [
+    "toilet",
+    "toilette",
+    "toilettes",
+    "马桶",
+    "wc"
+  ],
+  "sink": [
+    "sink",
+    "spüle",
+    "évier",
+    "gootsteen",
+    "水槽"
+  ],
+  "refrigerator": [
+    "refrigerator",
+    "kühlschrank",
+    "réfrigérateur",
+    "koelkast",
+    "冰箱",
+    "fridge"
+  ],
+  "oven": [
+    "oven",
+    "ofen",
+    "four",
+    "烤箱"
+  ],
+  "microwave": [
+    "microwave",
+    "mikrowelle",
+    "micro-ondes",
+    "magnetron",
+    "微波炉"
+  ],
+  "bottle_wine": [
+    "wine",
+    "wein",
+    "vin",
+    "wijn",
+    "葡萄酒",
+    "红酒"
+  ],
+  "birthday": [
+    "birthday",
+    "geburtstag",
+    "anniversaire",
+    "verjaardag",
+    "生日"
+  ],
+  "party": [
+    "party",
+    "fête",
+    "feest",
+    "派对",
+    "聚会"
+  ],
+  "concert": [
+    "concert",
+    "konzert",
+    "演唱会",
+    "gig"
+  ],
+  "sport": [
+    "sport",
+    "运动",
+    "sports"
+  ],
+  "wedding": [
+    "wedding",
+    "hochzeit",
+    "mariage",
+    "bruiloft",
+    "婚礼"
+  ]
 }

@@ -22,7 +22,11 @@ class YoloObjectDetector @Inject constructor(
     fun detect(bitmap: Bitmap): List<DetectedObject> {
         val session = session ?: return emptyList()
         val software = preprocessor.softwareCopy(bitmap)
-        return runOnnx(session, software)
+        return try {
+            runOnnx(session, software)
+        } finally {
+            if (software !== bitmap) software.recycle()
+        }
     }
 
     private fun runOnnx(session: OrtSession, bitmap: Bitmap): List<DetectedObject> {
@@ -52,57 +56,153 @@ class YoloObjectDetector @Inject constructor(
         srcH: Int,
         out: MutableList<DetectedObject>
     ) {
-        val rows: Array<FloatArray> = when (value) {
-            is Array<*> -> flattenToRows(value)
-            else -> emptyArray()
-        }
-        for (row in rows) {
-            if (row.size < 6) continue
-            val hasObjectness = row.size >= 6 + COCO.size || row.size == 6
-            if (row.size == 6) {
-                val cls = row[5].toInt().coerceIn(0, COCO.lastIndex)
-                val score = row[4]
-                if (score < SCORE_THRESHOLD) continue
-                out += boxToDetection(row[0], row[1], row[2], row[3], COCO[cls], score, letter, srcW, srcH)
-            } else {
-                val classOffset = if (row.size >= 84) 4 else 5
-                var best = SCORE_THRESHOLD
-                var bestCls = -1
-                for (c in 0 until COCO.size) {
-                    val idx = classOffset + c
-                    if (idx >= row.size) break
-                    if (row[idx] > best) {
-                        best = row[idx]
-                        bestCls = c
+        when (value) {
+            is Array<*> -> {
+                val first = value.firstOrNull() ?: return
+                when (first) {
+                    is Array<*> -> {
+                        // 3D tensor: [batch, dim1, dim2]
+                        val batch = value[0] as? Array<*> ?: return
+                        if (batch.isEmpty() || batch[0] !is FloatArray) return
+                        @Suppress("UNCHECKED_CAST")
+                        val matrix = batch as Array<FloatArray>
+                        parseMatrix(matrix, letter, srcW, srcH, out)
+                    }
+                    is FloatArray -> {
+                        // 2D tensor: [dim1, dim2]
+                        @Suppress("UNCHECKED_CAST")
+                        val matrix = value as Array<FloatArray>
+                        parseMatrix(matrix, letter, srcW, srcH, out)
                     }
                 }
-                if (bestCls < 0) continue
-                out += boxToDetection(row[0], row[1], row[2], row[3], COCO[bestCls], best, letter, srcW, srcH)
+            }
+            is FloatArray -> {
+                // Flat 1D buffer
+                parseFlat(value, letter, srcW, srcH, out)
             }
         }
     }
 
-    private fun flattenToRows(value: Array<*>): Array<FloatArray> {
-        val first = value.firstOrNull() ?: return emptyArray()
-        return when (first) {
-            is FloatArray -> Array(value.size) { i -> value[i] as FloatArray }
-            is Array<*> -> {
-                val inner = first
-                if (inner.isNotEmpty() && inner[0] is FloatArray) {
-                    @Suppress("UNCHECKED_CAST")
-                    val batch = value[0] as Array<FloatArray>
-                    batch
-                } else {
-                    emptyArray()
+    private fun parseMatrix(
+        matrix: Array<FloatArray>,
+        letter: ImagePreprocessor.Letterboxed,
+        srcW: Int,
+        srcH: Int,
+        out: MutableList<DetectedObject>
+    ) {
+        val rows = matrix.size
+        val cols = matrix[0].size
+        if (rows == 84 && cols > 84) {
+            // [1, 84, N] channels-first format (YOLOv8 / YOLO11 standard)
+            val numBoxes = cols
+            for (i in 0 until numBoxes) {
+                var bestScore = SCORE_THRESHOLD
+                var bestCls = -1
+                for (c in 0 until COCO.size) {
+                    val score = matrix[4 + c][i]
+                    if (score > bestScore) {
+                        bestScore = score
+                        bestCls = c
+                    }
+                }
+                if (bestCls >= 0) {
+                    val cx = matrix[0][i]
+                    val cy = matrix[1][i]
+                    val w = matrix[2][i]
+                    val h = matrix[3][i]
+                    out += boxToDetection(cx, cy, w, h, COCO[bestCls], bestScore, letter, srcW, srcH)
                 }
             }
-            else -> emptyArray()
+        } else if (cols == 84) {
+            // [N, 84] anchor-first format
+            for (i in 0 until rows) {
+                val row = matrix[i]
+                var bestScore = SCORE_THRESHOLD
+                var bestCls = -1
+                for (c in 0 until COCO.size) {
+                    val score = row[4 + c]
+                    if (score > bestScore) {
+                        bestScore = score
+                        bestCls = c
+                    }
+                }
+                if (bestCls >= 0) {
+                    val cx = row[0]
+                    val cy = row[1]
+                    val w = row[2]
+                    val h = row[3]
+                    out += boxToDetection(cx, cy, w, h, COCO[bestCls], bestScore, letter, srcW, srcH)
+                }
+            }
+        } else if (cols == 6) {
+            // [N, 6] format: [x1, y1, x2, y2, score, class_id]
+            for (i in 0 until rows) {
+                val row = matrix[i]
+                val score = row[4]
+                if (score >= SCORE_THRESHOLD) {
+                    val cls = row[5].toInt().coerceIn(0, COCO.lastIndex)
+                    out += xyxyToDetection(row[0], row[1], row[2], row[3], COCO[cls], score, letter, srcW, srcH)
+                }
+            }
+        } else if (cols >= 85) {
+            // [N, 4 + 1 + 80] format with objectness
+            for (i in 0 until rows) {
+                val row = matrix[i]
+                val objConf = row[4]
+                var bestScore = SCORE_THRESHOLD
+                var bestCls = -1
+                for (c in 0 until COCO.size) {
+                    val score = objConf * row[5 + c]
+                    if (score > bestScore) {
+                        bestScore = score
+                        bestCls = c
+                    }
+                }
+                if (bestCls >= 0) {
+                    val cx = row[0]
+                    val cy = row[1]
+                    val w = row[2]
+                    val h = row[3]
+                    out += boxToDetection(cx, cy, w, h, COCO[bestCls], bestScore, letter, srcW, srcH)
+                }
+            }
+        }
+    }
+
+    private fun parseFlat(
+        flat: FloatArray,
+        letter: ImagePreprocessor.Letterboxed,
+        srcW: Int,
+        srcH: Int,
+        out: MutableList<DetectedObject>
+    ) {
+        if (flat.size % 84 == 0) {
+            val numBoxes = flat.size / 84
+            // Assuming [84, N] layout in flat buffer
+            for (i in 0 until numBoxes) {
+                var bestScore = SCORE_THRESHOLD
+                var bestCls = -1
+                for (c in 0 until COCO.size) {
+                    val score = flat[(4 + c) * numBoxes + i]
+                    if (score > bestScore) {
+                        bestScore = score
+                        bestCls = c
+                    }
+                }
+                if (bestCls >= 0) {
+                    val cx = flat[0 * numBoxes + i]
+                    val cy = flat[1 * numBoxes + i]
+                    val w = flat[2 * numBoxes + i]
+                    val h = flat[3 * numBoxes + i]
+                    out += boxToDetection(cx, cy, w, h, COCO[bestCls], bestScore, letter, srcW, srcH)
+                }
+            }
         }
     }
 
     private fun boxToDetection(
-        x: Float,
-        y: Float,
+        cx: Float,
+        cy: Float,
         w: Float,
         h: Float,
         label: String,
@@ -111,10 +211,35 @@ class YoloObjectDetector @Inject constructor(
         srcW: Int,
         srcH: Int
     ): DetectedObject {
-        val absLeft = ((x - w / 2f) - letter.padX) / letter.scale
-        val absTop = ((y - h / 2f) - letter.padY) / letter.scale
-        val absRight = ((x + w / 2f) - letter.padX) / letter.scale
-        val absBottom = ((y + h / 2f) - letter.padY) / letter.scale
+        val absLeft = ((cx - w / 2f) - letter.padX) / letter.scale
+        val absTop = ((cy - h / 2f) - letter.padY) / letter.scale
+        val absRight = ((cx + w / 2f) - letter.padX) / letter.scale
+        val absBottom = ((cy + h / 2f) - letter.padY) / letter.scale
+        return DetectedObject(
+            label = label,
+            confidence = score,
+            left = (absLeft / srcW).coerceIn(0f, 1f),
+            top = (absTop / srcH).coerceIn(0f, 1f),
+            right = (absRight / srcW).coerceIn(0f, 1f),
+            bottom = (absBottom / srcH).coerceIn(0f, 1f)
+        )
+    }
+
+    private fun xyxyToDetection(
+        x1: Float,
+        y1: Float,
+        x2: Float,
+        y2: Float,
+        label: String,
+        score: Float,
+        letter: ImagePreprocessor.Letterboxed,
+        srcW: Int,
+        srcH: Int
+    ): DetectedObject {
+        val absLeft = (x1 - letter.padX) / letter.scale
+        val absTop = (y1 - letter.padY) / letter.scale
+        val absRight = (x2 - letter.padX) / letter.scale
+        val absBottom = (y2 - letter.padY) / letter.scale
         return DetectedObject(
             label = label,
             confidence = score,
@@ -157,14 +282,6 @@ class YoloObjectDetector @Inject constructor(
     companion object {
         const val INPUT = 640
         const val SCORE_THRESHOLD = 0.25f
-        val VEHICLES = setOf("car", "truck", "bus", "motorcycle", "bicycle", "train", "boat", "airplane", "vehicle")
-        val ANIMALS = setOf(
-            "dog", "cat", "bird", "horse", "sheep", "cow", "elephant", "bear", "zebra", "giraffe",
-            "pet", "animal"
-        )
-        val FOOD = setOf("banana", "apple", "sandwich", "orange", "broccoli", "carrot", "hot dog", "pizza", "donut", "cake", "food")
-        val ARCHITECTURE = setOf("building", "house", "bridge", "tower", "architecture")
-        val NATURE = setOf("tree", "potted plant", "flower", "mountain", "sea", "sky", "nature")
         val COCO = arrayOf(
             "person", "bicycle", "car", "motorcycle", "airplane", "bus", "train", "truck", "boat",
             "traffic light", "fire hydrant", "stop sign", "parking meter", "bench", "bird", "cat",
@@ -175,8 +292,7 @@ class YoloObjectDetector @Inject constructor(
             "sandwich", "orange", "broccoli", "carrot", "hot dog", "pizza", "donut", "cake", "chair",
             "couch", "potted plant", "bed", "dining table", "toilet", "tv", "laptop", "mouse",
             "remote", "keyboard", "cell phone", "microwave", "oven", "toaster", "sink", "refrigerator",
-            "book", "clock", "vase", "scissors", "teddy bear", "hair drier", "toothbrush",
-            "document", "receipt", "screenshot"
+            "book", "clock", "vase", "scissors", "teddy bear", "hair drier", "toothbrush"
         )
     }
 }

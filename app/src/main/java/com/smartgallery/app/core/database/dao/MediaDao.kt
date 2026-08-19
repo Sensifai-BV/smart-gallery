@@ -134,6 +134,7 @@ interface MediaDao {
             indexed_at_epoch_ms = :indexedAt,
             city = COALESCE(:city, city),
             country = COALESCE(:country, country),
+            people_group_label = COALESCE(:peopleGroupLabel, people_group_label),
             camera_make = COALESCE(:cameraMake, camera_make),
             camera_model = COALESCE(:cameraModel, camera_model),
             iso = COALESCE(:iso, iso),
@@ -168,7 +169,8 @@ interface MediaDao {
         aperture: String?,
         focalLength: String?,
         latitude: Double?,
-        longitude: Double?
+        longitude: Double?,
+        peopleGroupLabel: String? = null
     )
 
     @Query("DELETE FROM media WHERE media_store_id NOT IN (:knownIds)")
@@ -288,6 +290,20 @@ interface MediaDao {
 
     @Query(
         """
+        SELECT DISTINCT media.* FROM media
+        LEFT JOIN tags ON tags.asset_id = media.id AND tags.tag_name = :key
+        LEFT JOIN objects ON objects.asset_id = media.id AND objects.label = :key
+        WHERE media.primary_key = :key 
+           OR tags.id IS NOT NULL 
+           OR objects.id IS NOT NULL
+           OR media.static_categories_json LIKE '%' || :key || '%'
+        ORDER BY media.date_taken_epoch_ms DESC
+        """
+    )
+    fun observeByKeyOrCategory(key: String): Flow<List<MediaEntity>>
+
+    @Query(
+        """
         SELECT * FROM media
         WHERE length(ocr_text) > 8
            OR static_categories_json LIKE '%documents%'
@@ -324,17 +340,38 @@ interface MediaDao {
     @Update
     suspend fun updateCluster(entity: FaceClusterEntity)
 
-    @Query("SELECT * FROM face_clusters ORDER BY member_count DESC, id ASC")
+    @Query("SELECT * FROM face_clusters WHERE dismissed = 0 ORDER BY CASE WHEN display_name IS NOT NULL THEN 0 ELSE 1 END, member_count DESC, id ASC")
     fun observeClusters(): Flow<List<FaceClusterEntity>>
 
-    @Query("SELECT * FROM face_clusters")
+    @Query("SELECT * FROM face_clusters WHERE dismissed = 0")
     suspend fun getClusters(): List<FaceClusterEntity>
 
     @Query("SELECT * FROM face_clusters WHERE id = :id LIMIT 1")
     suspend fun getCluster(id: Long): FaceClusterEntity?
 
-    @Query("UPDATE face_clusters SET display_name = :name WHERE id = :id")
+    @Query("SELECT * FROM face_clusters WHERE display_name IS NULL AND dismissed = 0 AND member_count >= 1 ORDER BY member_count DESC, updated_at_epoch_ms DESC")
+    fun observeUnnamedUndismissedClusters(): Flow<List<FaceClusterEntity>>
+
+    @Query("SELECT * FROM face_clusters WHERE display_name IS NULL AND dismissed = 0 AND member_count >= 1 ORDER BY member_count DESC, updated_at_epoch_ms DESC")
+    suspend fun getUnnamedUndismissedClusters(): List<FaceClusterEntity>
+
+    @Query("UPDATE face_clusters SET display_name = :name, dismissed = 0 WHERE id = :id")
     suspend fun renameCluster(id: Long, name: String)
+
+    @Query("UPDATE face_clusters SET dismissed = 1 WHERE id = :id")
+    suspend fun dismissCluster(id: Long)
+
+    @Query("UPDATE media SET people_group_label = :label WHERE id = :id")
+    suspend fun updatePeopleGroupLabel(id: Long, label: String?)
+
+    @Query("SELECT DISTINCT people_group_label FROM media WHERE people_group_label IS NOT NULL AND people_group_label != '' ORDER BY people_group_label ASC")
+    fun observePeopleGroupLabels(): Flow<List<String>>
+
+    @Query("SELECT * FROM media WHERE people_group_label = :label ORDER BY date_taken_epoch_ms DESC")
+    fun observeByPeopleGroup(label: String): Flow<List<MediaEntity>>
+
+    @Query("SELECT COUNT(DISTINCT cluster_id) FROM face_observations WHERE media_id = :mediaId AND cluster_id IS NOT NULL")
+    suspend fun getDistinctClusterCount(mediaId: Long): Int
 
     @Insert
     suspend fun insertObservation(entity: FaceObservationEntity): Long

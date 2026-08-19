@@ -81,7 +81,6 @@
     <string name="categories_objects">Objekte und Szenen</string>
     <string name="categories_documents">Dokumente und Belege</string>
     <string name="categories_places">Orte</string>
-    <string name="categories_events">Zeitlinie und Ereignisse</string>
     <string name="categories_see_all">Alle anzeigen</string>
     <string name="categories_empty">Kategorien erscheinen, sobald die ersten Fotos indexiert sind.</string>
     <string name="category_vehicles">Fahrzeuge</string>
@@ -104,6 +103,8 @@
     <string name="category_classroom">Klassenzimmer</string>
     <string name="category_whiteboard">Whiteboard</string>
     <string name="category_wallpapers">Hintergrundbilder</string>
+    <string name="category_exam_paper">Prüfung &amp; Hausaufgaben</string>
+    <string name="category_bank_transfer">Banküberweisung</string>
     <string name="category_other">Sonstiges</string>
     <string name="albums_keys_section">Schlüssel</string>
     <string name="tagged_with">Markiert mit %1$s</string>
@@ -117,9 +118,29 @@
     <string name="save">Speichern</string>
     <string name="cancel">Abbrechen</string>
     <string name="unknown_place">Unbekannter Ort</string>
-    <string name="event_weekend">Wochenende</string>
-    <string name="event_trip">Reise</string>
-    <string name="event_seasonal">Saisonal</string>
+
+    <!-- People Naming & Groups -->
+    <string name="who_is_this_person">Wer ist diese Person?</string>
+    <string name="who_is_this_person_body">%1$d Fotos</string>
+    <string name="not_a_person">Keine Person</string>
+    <string name="skip_for_now">Vorerst überspringen</string>
+    <string name="name_saved">Name gespeichert</string>
+    <string name="who_are_these_people">Wer sind diese Personen zusammen?</string>
+    <string name="who_are_these_people_body">%1$s</string>
+    <string name="group_family">Familie</string>
+    <string name="group_friends">Freunde</string>
+    <string name="group_family_and_friends">Familie und Freunde</string>
+    <string name="group_colleagues">Kollegen</string>
+    <string name="group_classmates">Mitschüler</string>
+    <string name="group_couple">Paar</string>
+    <string name="group_team">Team</string>
+    <string name="group_other">Sonstiges</string>
+    <string name="group_custom_hint">Oder benutzerdefinierten Gruppennamen eingeben…</string>
+    <string name="albums_people_groups">Gruppen</string>
+    <string name="people_group_label_title">Gruppe</string>
+    <string name="edit_group">Gruppe bearbeiten</string>
+    <string name="set_group">Gruppe festlegen</string>
+    <string name="detail_primary_key">Hauptkonzept</string>
     <string name="detail_info">Info</string>
     <string name="detail_exif">EXIF-Metadaten</string>
     <string name="detail_ai">KI-Erkenntnisse</string>

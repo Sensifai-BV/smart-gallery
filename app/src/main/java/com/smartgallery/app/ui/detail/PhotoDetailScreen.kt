@@ -31,6 +31,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -43,9 +44,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -68,12 +72,20 @@ import javax.inject.Inject
 
 @HiltViewModel
 class PhotoDetailViewModel @Inject constructor(
-    repository: MediaRepository,
+    private val repository: MediaRepository,
     savedStateHandle: androidx.lifecycle.SavedStateHandle
 ) : ViewModel() {
-    private val mediaId: Long = savedStateHandle.get<Long>("mediaId") ?: 0L
+    val mediaId: Long = savedStateHandle.get<Long>("mediaId") ?: 0L
     val item = repository.observeMediaFull(mediaId)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    fun renamePerson(clusterId: Long, name: String) {
+        viewModelScope.launch { repository.renamePerson(clusterId, name) }
+    }
+
+    fun updatePeopleGroup(label: String?) {
+        viewModelScope.launch { repository.updatePeopleGroupLabel(mediaId, label) }
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -85,9 +97,20 @@ fun PhotoDetailScreen(
     val item by viewModel.item.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var showInfo by remember { mutableStateOf(false) }
+    var showGroupDialog by remember { mutableStateOf(false) }
+    var renameFaceTarget by remember { mutableStateOf<Pair<Long, String>?>(null) }
     var scale by remember { mutableFloatStateOf(1f) }
     var offset by remember { mutableStateOf(Offset.Zero) }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
+
+    var hasPromptedGroup by remember(item?.id) { mutableStateOf(false) }
+    LaunchedEffect(item) {
+        val media = item
+        if (media != null && !hasPromptedGroup && media.detectedFaces.size >= 2 && media.peopleGroupLabel.isNullOrBlank()) {
+            hasPromptedGroup = true
+            showGroupDialog = true
+        }
+    }
 
     Box(
         modifier = Modifier
@@ -98,62 +121,115 @@ fun PhotoDetailScreen(
             val request = remember(media.uriString) {
                 ImageRequest.Builder(context)
                     .data(Uri.parse(media.uriString))
-                    .allowHardware(true)
                     .crossfade(true)
+                    .allowHardware(false)
                     .build()
             }
+
             AsyncImage(
                 model = request,
                 contentDescription = stringResource(R.string.content_desc_photo),
                 contentScale = ContentScale.Fit,
                 modifier = Modifier
                     .fillMaxSize()
-                    .pointerInput(Unit) {
-                        detectTransformGestures { _, pan, zoom, _ ->
-                            scale = (scale * zoom).coerceIn(1f, 6f)
-                            offset = if (scale <= 1.01f) Offset.Zero else offset + pan
-                        }
-                    }
                     .graphicsLayer {
                         scaleX = scale
                         scaleY = scale
                         translationX = offset.x
                         translationY = offset.y
                     }
+                    .pointerInput(Unit) {
+                        detectTransformGestures { _, pan, zoom, _ ->
+                            scale = (scale * zoom).coerceIn(1f, 4f)
+                            if (scale > 1f) {
+                                offset += pan
+                            } else {
+                                offset = Offset.Zero
+                            }
+                        }
+                    }
             )
-        }
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(8.dp)
-                .align(Alignment.TopStart),
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            IconButton(onClick = onBack) {
-                Icon(
-                    Icons.Outlined.Close,
-                    contentDescription = stringResource(R.string.content_desc_back),
-                    tint = Color.White
-                )
-            }
-            Row {
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 24.dp)
+                    .align(Alignment.TopCenter),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconButton(onClick = onBack) {
+                    Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.content_desc_back), tint = Color.White)
+                }
                 IconButton(onClick = { showInfo = true }) {
                     Icon(Icons.Outlined.Info, contentDescription = stringResource(R.string.detail_info), tint = Color.White)
                 }
+            }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 24.dp)
+                    .align(Alignment.BottomCenter),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 IconButton(onClick = {
-                    item?.let { media ->
-                        val share = Intent(Intent.ACTION_SEND).apply {
-                            type = media.mimeType
-                            putExtra(Intent.EXTRA_STREAM, Uri.parse(media.uriString))
-                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                        }
-                        context.startActivity(Intent.createChooser(share, context.getString(R.string.detail_share)))
+                    val share = Intent(Intent.ACTION_SEND).apply {
+                        type = media.mimeType
+                        putExtra(Intent.EXTRA_STREAM, Uri.parse(media.uriString))
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                     }
+                    context.startActivity(Intent.createChooser(share, context.getString(R.string.detail_share)))
                 }) {
                     Icon(Icons.Outlined.Share, contentDescription = stringResource(R.string.detail_share), tint = Color.White)
                 }
             }
         }
+    }
+
+    if (showGroupDialog) {
+        item?.let { media ->
+            com.smartgallery.app.ui.photos.components.MultiPersonGroupDialog(
+                faces = media.detectedFaces,
+                initialLabel = media.peopleGroupLabel,
+                onConfirm = { groupName ->
+                    viewModel.updatePeopleGroup(groupName)
+                    showGroupDialog = false
+                },
+                onDismiss = { showGroupDialog = false }
+            )
+        }
+    }
+
+    renameFaceTarget?.let { (clusterId, initialName) ->
+        var draft by remember(clusterId) { mutableStateOf(initialName) }
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { renameFaceTarget = null },
+            title = { Text(stringResource(R.string.rename_person)) },
+            text = {
+                androidx.compose.material3.OutlinedTextField(
+                    value = draft,
+                    onValueChange = { draft = it },
+                    label = { Text(stringResource(R.string.rename_person_hint)) },
+                    singleLine = true
+                )
+            },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = {
+                    val trimmed = draft.trim()
+                    if (trimmed.isNotEmpty()) {
+                        viewModel.renamePerson(clusterId, trimmed)
+                    }
+                    renameFaceTarget = null
+                }) { Text(stringResource(R.string.save)) }
+            },
+            dismissButton = {
+                androidx.compose.material3.TextButton(onClick = { renameFaceTarget = null }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            }
+        )
     }
 
     if (showInfo) {
@@ -165,7 +241,11 @@ fun PhotoDetailScreen(
             if (media == null) {
                 Text(stringResource(R.string.not_available), modifier = Modifier.padding(24.dp))
             } else {
-                MetadataSheet(media)
+                MetadataSheet(
+                    media = media,
+                    onRenameFace = { clusterId, currentName -> renameFaceTarget = clusterId to currentName },
+                    onEditGroup = { showGroupDialog = true }
+                )
             }
         }
     }
@@ -173,8 +253,13 @@ fun PhotoDetailScreen(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun MetadataSheet(media: MediaItem) {
+private fun MetadataSheet(
+    media: MediaItem,
+    onRenameFace: (Long, String) -> Unit,
+    onEditGroup: () -> Unit
+) {
     val context = LocalContext.current
+    val clipboardManager = LocalClipboardManager.current
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -228,6 +313,30 @@ private fun MetadataSheet(media: MediaItem) {
                 modifier = Modifier.padding(top = 8.dp)
             )
         } else {
+            MetaRow(stringResource(R.string.detail_primary_key), media.primaryKey ?: stringResource(R.string.unlabeled))
+            
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 6.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    stringResource(R.string.people_group_label_title),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                AssistChip(
+                    onClick = onEditGroup,
+                    label = {
+                        Text(
+                            media.peopleGroupLabel ?: stringResource(R.string.set_group)
+                        )
+                    }
+                )
+            }
+
             if (media.detectedObjects.isNotEmpty()) {
                 Text(stringResource(R.string.detail_objects), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 8.dp))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -246,7 +355,11 @@ private fun MetadataSheet(media: MediaItem) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     media.detectedFaces.forEach { face ->
                         AssistChip(
-                            onClick = {},
+                            onClick = {
+                                face.clusterId?.let { cid ->
+                                    onRenameFace(cid, face.displayName.orEmpty())
+                                }
+                            },
                             label = { Text(face.displayName ?: stringResource(R.string.category_unnamed_person)) }
                         )
                     }
@@ -254,7 +367,17 @@ private fun MetadataSheet(media: MediaItem) {
             }
             if (media.ocrText.isNotBlank()) {
                 Text(stringResource(R.string.detail_ocr), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 8.dp))
-                Text(media.ocrText, style = MaterialTheme.typography.bodyMedium)
+                Text(
+                    text = media.ocrText,
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.padding(vertical = 4.dp)
+                )
+                AssistChip(
+                    onClick = {
+                        clipboardManager.setText(AnnotatedString(media.ocrText))
+                    },
+                    label = { Text(stringResource(android.R.string.copy)) }
+                )
             }
             if (media.tags.isNotEmpty()) {
                 Text(stringResource(R.string.detail_tags), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 8.dp))

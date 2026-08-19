@@ -13,18 +13,18 @@ import kotlin.math.ln
 import kotlin.math.sin
 
 @Singleton
-class MobileClipEmbedder @Inject constructor(
+open class MobileClipEmbedder @Inject constructor(
     private val preprocessor: ImagePreprocessor,
     private val loader: OnnxModelLoader
 ) {
     private val imageSession: OrtSession? by lazy { loader.createSession(OnnxModelLoader.MOBILECLIP_IMAGE) }
     private val textSession: OrtSession? by lazy { loader.createSession(OnnxModelLoader.MOBILECLIP_TEXT) }
 
-    val isOnnxImageReady: Boolean get() = imageSession != null
-    val isOnnxTextReady: Boolean get() = textSession != null
+    open val isOnnxImageReady: Boolean get() = imageSession != null
+    open val isOnnxTextReady: Boolean get() = textSession != null
 
     @Synchronized
-    fun embedImage(bitmap: Bitmap): FloatArray {
+    open fun embedImage(bitmap: Bitmap): FloatArray {
         val software = preprocessor.softwareCopy(bitmap)
         val cropped = preprocessor.centerCrop(software, IMAGE_SIZE)
         return try {

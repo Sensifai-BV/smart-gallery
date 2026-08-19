@@ -37,6 +37,7 @@ fun PhotosGridScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val progress by viewModel.indexingProgress.collectAsStateWithLifecycle()
+    val unnamedCluster by viewModel.unnamedCluster.collectAsStateWithLifecycle()
     val pagedItems = viewModel.pagedMedia.collectAsLazyPagingItems()
     val searchResults by viewModel.searchResults.collectAsStateWithLifecycle(initialValue = emptyList())
     
@@ -65,6 +66,15 @@ fun PhotosGridScreen(
             visible = state.bannerVisible,
             onDismiss = viewModel::dismissBanner
         )
+
+        if (!state.isSearching && unnamedCluster != null) {
+            com.smartgallery.app.ui.photos.components.WhoIsThisPersonCard(
+                cluster = unnamedCluster!!,
+                onSaveName = { name -> viewModel.savePersonName(unnamedCluster!!.id, name) },
+                onSkip = { viewModel.skipPerson(unnamedCluster!!.id) },
+                onNotAPerson = { viewModel.dismissPerson(unnamedCluster!!.id) }
+            )
+        }
 
         if (state.isSearching) {
             if (searchResults.isEmpty()) {

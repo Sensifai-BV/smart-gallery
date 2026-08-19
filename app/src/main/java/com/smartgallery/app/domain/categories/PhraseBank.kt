@@ -8,89 +8,138 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.decodeFromStream
 import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.security.MessageDigest
 import javax.inject.Inject
 import javax.inject.Singleton
 
 @Singleton
-class PhraseBank @Inject constructor(
-    @ApplicationContext private val context: Context,
-    private val embedder: MobileClipEmbedder
-) {
-    private var prototypes: Map<String, List<FloatArray>> = emptyMap()
+open class PhraseBank {
+    private val context: Context?
+    private val embedder: MobileClipEmbedder?
+    private var prototypes: Map<String, FloatArray> = emptyMap()
     private val json = Json { ignoreUnknownKeys = true }
 
+    @Inject
+    constructor(
+        @ApplicationContext context: Context,
+        embedder: MobileClipEmbedder
+    ) {
+        this.context = context
+        this.embedder = embedder
+    }
+
+    constructor() {
+        this.context = null
+        this.embedder = null
+    }
+
+    constructor(prototypes: Map<String, FloatArray>) {
+        this.context = null
+        this.embedder = null
+        this.prototypes = prototypes
+    }
+
     suspend fun initialize() = withContext(Dispatchers.Default) {
-        val cacheFile = File(context.filesDir, "taxonomy/phrase_prototypes.bin")
+        val ctx = context ?: return@withContext
+        val embEngine = embedder ?: return@withContext
+        val cacheFile = File(ctx.filesDir, "taxonomy/object_prototypes.bin")
         val jsonAsset = "taxonomy/object_phrases.json"
         
         try {
-            val assetStream = context.assets.open(jsonAsset)
-            val jsonMap: Map<String, List<String>> = json.decodeFromStream(assetStream)
+            val assetBytes = ctx.assets.open(jsonAsset).use { it.readBytes() }
+            val currentHash = computeHash(assetBytes)
+            val jsonMap: Map<String, List<String>> = json.decodeFromString(assetBytes.decodeToString())
             
             if (cacheFile.exists()) {
-                prototypes = loadFromCache(cacheFile)
-                if (prototypes.keys == jsonMap.keys) {
+                val cached = loadFromCache(cacheFile, currentHash)
+                if (cached != null && cached.keys == jsonMap.keys) {
+                    prototypes = cached
+                    Log.d(TAG, "Loaded ${prototypes.size} averaged phrase prototypes from cache.")
                     return@withContext
                 }
             }
             
-            Log.d(TAG, "Embedding ${jsonMap.size} phrase prototypes...")
+            Log.d(TAG, "Embedding ${jsonMap.size} phrase prototypes with MobileCLIP...")
             var count = 0
-            prototypes = jsonMap.mapValues { (_, phrases) ->
-                val embs = phrases.map { embedder.embedText(it) }
+            val computed = mutableMapOf<String, FloatArray>()
+            jsonMap.forEach { (key, phrases) ->
+                val mean = FloatArray(VectorMath.EMBEDDING_DIM)
+                phrases.forEach { phrase ->
+                    val emb = embEngine.embedText(phrase)
+                    for (i in 0 until VectorMath.EMBEDDING_DIM) {
+                        mean[i] += emb[i]
+                    }
+                }
+                VectorMath.l2NormalizeInPlace(mean)
+                computed[key] = mean
                 count++
-                if (count % 5 == 0) Log.d(TAG, "Embedded $count/${jsonMap.size} concepts...")
-                embs
+                if (count % 20 == 0) Log.d(TAG, "Embedded $count/${jsonMap.size} concepts...")
             }
-            saveToCache(cacheFile, prototypes)
-            Log.d(TAG, "PhraseBank initialization complete.")
+            prototypes = computed
+            saveToCache(cacheFile, currentHash, prototypes)
+            Log.d(TAG, "PhraseBank initialization complete (${prototypes.size} concepts).")
         } catch (e: Exception) {
             Log.e(TAG, "Failed to initialize PhraseBank", e)
         }
     }
 
-    fun getPrototypes(): Map<String, List<FloatArray>> = prototypes
+    open fun getPrototypes(): Map<String, FloatArray> = prototypes
 
-    private fun loadFromCache(file: File): Map<String, List<FloatArray>> {
-        val bytes = file.readBytes()
-        val buffer = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
-        val count = buffer.getInt()
-        val map = mutableMapOf<String, List<FloatArray>>()
-        repeat(count) {
-            val keyLen = buffer.getInt()
-            val keyBytes = ByteArray(keyLen)
-            buffer.get(keyBytes)
-            val key = String(keyBytes)
-            val phraseCount = buffer.getInt()
-            val embeddings = List(phraseCount) {
-                FloatArray(VectorMath.EMBEDDING_DIM) { buffer.getFloat() }
-            }
-            map[key] = embeddings
-        }
-        return map
+    private fun computeHash(bytes: ByteArray): Long {
+        val md = MessageDigest.getInstance("SHA-256")
+        val digest = md.digest(bytes)
+        return ByteBuffer.wrap(digest).order(ByteOrder.LITTLE_ENDIAN).long
     }
 
-    private fun saveToCache(file: File, data: Map<String, List<FloatArray>>) {
-        file.parentFile?.mkdirs()
-        val totalBytes = 4 + data.entries.sumOf { (key, list) ->
-            4 + key.toByteArray().size + 4 + list.size * VectorMath.EMBEDDING_DIM * 4
+    private fun loadFromCache(file: File, expectedHash: Long): Map<String, FloatArray>? {
+        try {
+            val bytes = file.readBytes()
+            if (bytes.size < 12) return null
+            val buffer = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
+            val storedHash = buffer.getLong()
+            if (storedHash != expectedHash) {
+                Log.d(TAG, "Phrase prototype cache invalidated by hash change.")
+                return null
+            }
+            val count = buffer.getInt()
+            val map = mutableMapOf<String, FloatArray>()
+            repeat(count) {
+                val keyLen = buffer.getInt()
+                val keyBytes = ByteArray(keyLen)
+                buffer.get(keyBytes)
+                val key = String(keyBytes)
+                val embedding = FloatArray(VectorMath.EMBEDDING_DIM) { buffer.getFloat() }
+                map[key] = embedding
+            }
+            return map
+        } catch (e: Exception) {
+            Log.w(TAG, "Error reading phrase prototype cache", e)
+            return null
         }
-        val buffer = ByteBuffer.allocate(totalBytes).order(ByteOrder.LITTLE_ENDIAN)
-        buffer.putInt(data.size)
-        data.forEach { (key, list) ->
-            val keyBytes = key.toByteArray()
-            buffer.putInt(keyBytes.size)
-            buffer.put(keyBytes)
-            buffer.putInt(list.size)
-            list.forEach { emb ->
+    }
+
+    private fun saveToCache(file: File, hash: Long, data: Map<String, FloatArray>) {
+        try {
+            file.parentFile?.mkdirs()
+            val totalBytes = 8 + 4 + data.entries.sumOf { (key, _) ->
+                4 + key.toByteArray().size + VectorMath.EMBEDDING_DIM * 4
+            }
+            val buffer = ByteBuffer.allocate(totalBytes).order(ByteOrder.LITTLE_ENDIAN)
+            buffer.putLong(hash)
+            buffer.putInt(data.size)
+            data.forEach { (key, emb) ->
+                val keyBytes = key.toByteArray()
+                buffer.putInt(keyBytes.size)
+                buffer.put(keyBytes)
                 emb.forEach { buffer.putFloat(it) }
             }
+            file.writeBytes(buffer.array())
+        } catch (e: Exception) {
+            Log.w(TAG, "Error saving phrase prototype cache", e)
         }
-        file.writeBytes(buffer.array())
     }
 
     companion object {

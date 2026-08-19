@@ -175,25 +175,8 @@ class FaceRecognitionEngine @Inject constructor(
                 }
             }
         } else {
-            perceptualFace(face)
+            FloatArray(VectorMath.EMBEDDING_DIM)
         }
-    }
-
-    private fun perceptualFace(face: Bitmap): FloatArray {
-        val pixels = IntArray(face.width * face.height)
-        face.getPixels(pixels, 0, face.width, 0, 0, face.width, face.height)
-        val vector = FloatArray(VectorMath.EMBEDDING_DIM)
-        for (i in pixels.indices) {
-            val p = pixels[i]
-            val r = (p shr 16) and 0xFF
-            val g = (p shr 8) and 0xFF
-            val b = p and 0xFF
-            val slot = i % (VectorMath.EMBEDDING_DIM - 32)
-            vector[slot] += (0.299f * r + 0.587f * g + 0.114f * b) / 255f
-            vector[VectorMath.EMBEDDING_DIM - 32 + (r / 32)] += 1f
-            vector[VectorMath.EMBEDDING_DIM - 24 + (g / 32)] += 0.5f
-        }
-        return VectorMath.l2NormalizeInPlace(vector)
     }
 
     companion object {

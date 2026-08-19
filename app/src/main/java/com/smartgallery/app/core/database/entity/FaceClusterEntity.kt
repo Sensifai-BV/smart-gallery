@@ -22,13 +22,15 @@ data class FaceClusterEntity(
     val memberCount: Int,
     @ColumnInfo(name = "centroid", typeAffinity = ColumnInfo.BLOB)
     val centroid: ByteArray?,
+    @ColumnInfo(name = "dismissed", defaultValue = "0")
+    val dismissed: Int = 0,
     @ColumnInfo(name = "updated_at_epoch_ms")
     val updatedAtEpochMs: Long
 ) {
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
         if (other !is FaceClusterEntity) return false
-        return id == other.id && displayName == other.displayName && memberCount == other.memberCount
+        return id == other.id && displayName == other.displayName && memberCount == other.memberCount && dismissed == other.dismissed
     }
 
     override fun hashCode(): Int {

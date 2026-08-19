@@ -12,12 +12,12 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 @Singleton
-class OnnxModelLoader @Inject constructor(
+open class OnnxModelLoader @Inject constructor(
     @ApplicationContext private val context: Context
 ) {
     val environment: OrtEnvironment = OrtEnvironment.getEnvironment()
 
-    fun hasAsset(assetPath: String): Boolean {
+    open fun hasAsset(assetPath: String): Boolean {
         return try {
             context.assets.open(assetPath).use { true }
         } catch (_: Exception) {
@@ -25,7 +25,7 @@ class OnnxModelLoader @Inject constructor(
         }
     }
 
-    fun createSession(assetPath: String): OrtSession? {
+    open fun createSession(assetPath: String): OrtSession? {
         if (!hasAsset(assetPath)) {
             Log.i(TAG, "ONNX asset missing: $assetPath — using on-device fallback")
             return null

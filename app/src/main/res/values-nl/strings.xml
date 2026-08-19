@@ -81,7 +81,6 @@
     <string name="categories_objects">Objecten en scènes</string>
     <string name="categories_documents">Documenten en bonnen</string>
     <string name="categories_places">Plaatsen</string>
-    <string name="categories_events">Tijdlijn en evenementen</string>
     <string name="categories_see_all">Alles bekijken</string>
     <string name="categories_empty">Categorieën verschijnen nadat de eerste foto’s zijn geïndexeerd.</string>
     <string name="category_vehicles">Voertuigen</string>
@@ -104,6 +103,8 @@
     <string name="category_classroom">Klaslokaal</string>
     <string name="category_whiteboard">Witbord</string>
     <string name="category_wallpapers">Wallpapers</string>
+    <string name="category_exam_paper">Examen &amp; Huiswerk</string>
+    <string name="category_bank_transfer">Bankoverschrijving</string>
     <string name="category_other">Overig</string>
     <string name="albums_keys_section">Sleutels</string>
     <string name="tagged_with">Getaagd met %1$s</string>
@@ -117,9 +118,29 @@
     <string name="save">Opslaan</string>
     <string name="cancel">Annuleren</string>
     <string name="unknown_place">Onbekende plaats</string>
-    <string name="event_weekend">Weekend</string>
-    <string name="event_trip">Reis</string>
-    <string name="event_seasonal">Seizoensgebonden</string>
+
+    <!-- People Naming & Groups -->
+    <string name="who_is_this_person">Wie is deze persoon?</string>
+    <string name="who_is_this_person_body">%1$d foto\'s</string>
+    <string name="not_a_person">Geen persoon</string>
+    <string name="skip_for_now">Voor nu overslaan</string>
+    <string name="name_saved">Naam opgeslagen</string>
+    <string name="who_are_these_people">Wie zijn deze mensen samen?</string>
+    <string name="who_are_these_people_body">%1$s</string>
+    <string name="group_family">Familie</string>
+    <string name="group_friends">Vrienden</string>
+    <string name="group_family_and_friends">Familie en vrienden</string>
+    <string name="group_colleagues">Collega\'s</string>
+    <string name="group_classmates">Klasgenoten</string>
+    <string name="group_couple">Koppel</string>
+    <string name="group_team">Team</string>
+    <string name="group_other">Anders</string>
+    <string name="group_custom_hint">Of voer een aangepaste groepsnaam in…</string>
+    <string name="albums_people_groups">Groepen</string>
+    <string name="people_group_label_title">Groep</string>
+    <string name="edit_group">Groep bewerken</string>
+    <string name="set_group">Groep instellen</string>
+    <string name="detail_primary_key">Primaire concept</string>
     <string name="detail_info">Info</string>
     <string name="detail_exif">EXIF-metadata</string>
     <string name="detail_ai">AI-inzichten</string>

@@ -18,6 +18,7 @@ import javax.inject.Inject
 @Immutable
 data class CategoriesUiState(
     val people: List<FaceCluster> = emptyList(),
+    val groups: List<CategoryBucket> = emptyList(),
     val families: List<CategoryBucket> = emptyList(),
     val keys: List<CategoryBucket> = emptyList(),
     val empty: Boolean = true
@@ -30,19 +31,29 @@ class CategoriesViewModel @Inject constructor(
 
     val state: StateFlow<CategoriesUiState> = combine(
         repository.observeFaceClusters(),
+        repository.observeGroupBuckets(),
         repository.observeFamilyBuckets(),
         repository.observeKeyBuckets()
-    ) { people, families, keys ->
+    ) { people, groups, families, keys ->
+        val sortedPeople = people.sortedWith(
+            compareByDescending<FaceCluster> { !it.displayName.isNullOrBlank() }
+                .thenByDescending { it.memberCount }
+        )
         CategoriesUiState(
-            people = people,
+            people = sortedPeople,
+            groups = groups,
             families = families,
             keys = keys,
-            empty = people.isEmpty() && families.isEmpty() && keys.isEmpty()
+            empty = sortedPeople.isEmpty() && groups.isEmpty() && families.isEmpty() && keys.isEmpty()
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), CategoriesUiState())
 
     fun rename(clusterId: Long, name: String) {
         viewModelScope.launch { repository.renamePerson(clusterId, name) }
+    }
+
+    fun dismiss(clusterId: Long) {
+        viewModelScope.launch { repository.dismissCluster(clusterId) }
     }
 }
 
@@ -52,15 +63,15 @@ class CategoryBrowserViewModel @Inject constructor(
     savedStateHandle: androidx.lifecycle.SavedStateHandle
 ) : ViewModel() {
     private val key: String = savedStateHandle.get<String>("key").orEmpty()
-    val title: String = key
+    val title: String = key.removePrefix("group:").removePrefix("person:")
 
     val items: StateFlow<List<MediaItem>> = when {
-        key == "places" -> repository.observeMedia() // Simplified
-        key == "documents" || key == "receipts" || key == "ids" -> repository.observeDocuments()
+        key.startsWith("group:") -> repository.observeByPeopleGroup(key.removePrefix("group:"))
+        key.startsWith("person:") -> repository.observeMediaForCluster(key.removePrefix("person:").toLongOrNull() ?: 0L)
+        key == "places" -> repository.observeMedia()
+        key == "documents" -> repository.observeDocuments()
         key == "people" -> repository.observeByStaticCategory("people")
-        else -> repository.observeByPrimaryKey(key).combine(repository.observeByStaticCategory(key)) { pk, sc ->
-            (pk + sc).distinctBy { it.id }
-        }
+        else -> repository.observeByKeyOrCategory(key)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 }
 
