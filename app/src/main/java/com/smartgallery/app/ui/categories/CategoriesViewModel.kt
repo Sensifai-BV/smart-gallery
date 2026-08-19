@@ -4,10 +4,8 @@ import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.smartgallery.app.core.model.CategoryBucket
-import com.smartgallery.app.core.model.CategoryKind
 import com.smartgallery.app.core.model.FaceCluster
 import com.smartgallery.app.core.model.MediaItem
-import com.smartgallery.app.core.model.TimelineEvent
 import com.smartgallery.app.data.repository.MediaRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
@@ -20,10 +18,7 @@ import javax.inject.Inject
 @Immutable
 data class CategoriesUiState(
     val people: List<FaceCluster> = emptyList(),
-    val objects: List<CategoryBucket> = emptyList(),
-    val documents: List<CategoryBucket> = emptyList(),
-    val places: List<CategoryBucket> = emptyList(),
-    val events: List<TimelineEvent> = emptyList(),
+    val albums: List<CategoryBucket> = emptyList(),
     val empty: Boolean = true
 )
 
@@ -34,16 +29,12 @@ class CategoriesViewModel @Inject constructor(
 
     val state: StateFlow<CategoriesUiState> = combine(
         repository.observeFaceClusters(),
-        repository.observeCategoryBuckets(),
-        repository.observeEvents()
-    ) { people, buckets, events ->
+        repository.observeCategoryBuckets()
+    ) { people, buckets ->
         CategoriesUiState(
             people = people,
-            objects = buckets.filter { it.kind == CategoryKind.OBJECTS },
-            documents = buckets.filter { it.kind == CategoryKind.DOCUMENTS },
-            places = buckets.filter { it.kind == CategoryKind.PLACES },
-            events = events,
-            empty = people.isEmpty() && buckets.isEmpty() && events.isEmpty()
+            albums = buckets,
+            empty = people.isEmpty() && buckets.isEmpty()
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), CategoriesUiState())
 
@@ -58,11 +49,11 @@ class CategoryBrowserViewModel @Inject constructor(
     savedStateHandle: androidx.lifecycle.SavedStateHandle
 ) : ViewModel() {
     private val key: String = savedStateHandle.get<String>("key").orEmpty()
-    val title: String = key.removePrefix("place:")
+    val title: String = key
 
     val items: StateFlow<List<MediaItem>> = when {
-        key.startsWith("place:") -> repository.observeByCity(key.removePrefix("place:"))
-        key == "documents" || key == "receipts" -> repository.observeDocuments()
+        key == "places" -> repository.observeMedia() // This is a simplified view of "all with places"
+        key == "documents" || key == "receipts" || key == "ids" -> repository.observeDocuments()
         else -> repository.observeByCategory(key)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 }

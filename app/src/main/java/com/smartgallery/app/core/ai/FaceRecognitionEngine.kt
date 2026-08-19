@@ -65,7 +65,7 @@ class FaceRecognitionEngine @Inject constructor(
         return if (session != null) {
             detectOnnx(session, bitmap)
         } else {
-            detectSkinRegions(bitmap)
+            emptyList()
         }
     }
 
@@ -129,80 +129,6 @@ class FaceRecognitionEngine @Inject constructor(
                 bottom = bottom.coerceIn(0f, 1f)
             )
         }
-    }
-
-    private fun detectSkinRegions(bitmap: Bitmap): List<DetectedFace> {
-        val stepX = max(1, bitmap.width / 48)
-        val stepY = max(1, bitmap.height / 48)
-        val gridW = bitmap.width / stepX
-        val gridH = bitmap.height / stepY
-        val mask = BooleanArray(gridW * gridH)
-        val pixels = IntArray(bitmap.width * bitmap.height)
-        val software = if (bitmap.config == Bitmap.Config.ARGB_8888) bitmap else bitmap.copy(Bitmap.Config.ARGB_8888, false)
-        software.getPixels(pixels, 0, software.width, 0, 0, software.width, software.height)
-        var skinCells = 0
-        for (gy in 0 until gridH) {
-            for (gx in 0 until gridW) {
-                val px = min(software.width - 1, gx * stepX + stepX / 2)
-                val py = min(software.height - 1, gy * stepY + stepY / 2)
-                val p = pixels[py * software.width + px]
-                val r = (p shr 16) and 0xFF
-                val g = (p shr 8) and 0xFF
-                val b = p and 0xFF
-                val isSkin = r > 95 && g > 40 && b > 20 && r > g && r > b && kotlin.math.abs(r - g) > 15 &&
-                    max(r, max(g, b)) - min(r, min(g, b)) > 15
-                mask[gy * gridW + gx] = isSkin
-                if (isSkin) skinCells++
-            }
-        }
-        if (skinCells < 8) return emptyList()
-        val visited = BooleanArray(mask.size)
-        val faces = ArrayList<DetectedFace>()
-        for (i in mask.indices) {
-            if (!mask[i] || visited[i]) continue
-            val queue = ArrayDeque<Int>()
-            queue.add(i)
-            visited[i] = true
-            var minX = Int.MAX_VALUE
-            var minY = Int.MAX_VALUE
-            var maxX = 0
-            var maxY = 0
-            var count = 0
-            while (queue.isNotEmpty()) {
-                val cur = queue.removeFirst()
-                val x = cur % gridW
-                val y = cur / gridW
-                minX = min(minX, x)
-                minY = min(minY, y)
-                maxX = max(maxX, x)
-                maxY = max(maxY, y)
-                count++
-                val neighbors = intArrayOf(cur - 1, cur + 1, cur - gridW, cur + gridW)
-                for (n in neighbors) {
-                    if (n < 0 || n >= mask.size || visited[n] || !mask[n]) continue
-                    val nx = n % gridW
-                    val ny = n / gridW
-                    if (kotlin.math.abs(nx - x) + kotlin.math.abs(ny - y) != 1) continue
-                    visited[n] = true
-                    queue.add(n)
-                }
-            }
-            val widthCells = maxX - minX + 1
-            val heightCells = maxY - minY + 1
-            val aspect = widthCells.toFloat() / heightCells.toFloat()
-            if (count < 10 || aspect < 0.5f || aspect > 1.6f) continue
-            faces += DetectedFace(
-                clusterId = null,
-                displayName = null,
-                confidence = (count / 80f).coerceIn(0.35f, 0.75f),
-                left = (minX.toFloat() / gridW).coerceIn(0f, 1f),
-                top = (minY.toFloat() / gridH).coerceIn(0f, 1f),
-                right = ((maxX + 1).toFloat() / gridW).coerceIn(0f, 1f),
-                bottom = ((maxY + 1).toFloat() / gridH).coerceIn(0f, 1f)
-            )
-            if (faces.size >= 8) break
-        }
-        return faces
     }
 
     private fun cropFace(bitmap: Bitmap, face: DetectedFace): Bitmap? {
