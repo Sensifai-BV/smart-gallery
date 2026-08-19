@@ -10,6 +10,7 @@ import com.smartgallery.app.core.database.entity.FaceClusterEntity
 import com.smartgallery.app.core.database.entity.FaceObservationEntity
 import com.smartgallery.app.core.database.entity.IndexingStateEntity
 import com.smartgallery.app.core.database.entity.MediaEntity
+import com.smartgallery.app.core.database.entity.MediaGridItem
 import com.smartgallery.app.core.model.ProcessingStatus
 import kotlinx.coroutines.flow.Flow
 
@@ -18,6 +19,15 @@ interface MediaDao {
 
     @Query("SELECT * FROM media ORDER BY date_taken_epoch_ms DESC, id DESC")
     fun observeAll(): Flow<List<MediaEntity>>
+
+    @Query(
+        """
+        SELECT id, media_store_id, uri_string, date_taken_epoch_ms, date_modified_epoch_ms, kind, processing_status
+        FROM media
+        ORDER BY date_taken_epoch_ms DESC, id DESC
+        """
+    )
+    fun getPagingSource(): androidx.paging.PagingSource<Int, MediaGridItem>
 
     @Query(
         """

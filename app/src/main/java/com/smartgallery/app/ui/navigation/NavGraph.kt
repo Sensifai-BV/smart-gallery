@@ -26,6 +26,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.smartgallery.app.R
+import com.smartgallery.app.ui.photos.IndexingScreen
 import com.smartgallery.app.ui.categories.CategoriesScreen
 import com.smartgallery.app.ui.categories.CategoryBrowserScreen
 import com.smartgallery.app.ui.categories.PersonBrowserScreen
@@ -36,10 +37,11 @@ import com.smartgallery.app.ui.settings.SettingsScreen
 
 @Composable
 fun SmartGalleryNavGraph(
-    startOnOnboarding: Boolean,
+    initialHasOnboarded: Boolean,
+    initialHasPermission: Boolean,
     navController: NavHostController = rememberNavController()
 ) {
-    val start = if (startOnOnboarding) Screen.Onboarding.route else Screen.Photos.route
+    val start = if (!initialHasOnboarded || !initialHasPermission) Screen.Onboarding.route else Screen.Indexing.route
     NavHost(
         navController = navController,
         startDestination = start,
@@ -49,8 +51,17 @@ fun SmartGalleryNavGraph(
         composable(Screen.Onboarding.route) {
             PermissionScreen(
                 onFinished = {
-                    navController.navigate(Screen.Photos.route) {
+                    navController.navigate(Screen.Indexing.route) {
                         popUpTo(Screen.Onboarding.route) { inclusive = true }
+                    }
+                }
+            )
+        }
+        composable(Screen.Indexing.route) {
+            IndexingScreen(
+                onFinished = {
+                    navController.navigate(Screen.Photos.route) {
+                        popUpTo(Screen.Indexing.route) { inclusive = true }
                     }
                 }
             )

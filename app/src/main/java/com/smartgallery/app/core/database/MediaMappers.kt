@@ -2,6 +2,7 @@ package com.smartgallery.app.core.database
 
 import com.smartgallery.app.core.database.entity.FaceClusterEntity
 import com.smartgallery.app.core.database.entity.MediaEntity
+import com.smartgallery.app.core.database.entity.MediaGridItem
 import com.smartgallery.app.core.database.util.VectorMath
 import com.smartgallery.app.core.model.DetectedFace
 import com.smartgallery.app.core.model.DetectedObject
@@ -9,6 +10,8 @@ import com.smartgallery.app.core.model.ExifMetadata
 import com.smartgallery.app.core.model.FaceCluster
 import com.smartgallery.app.core.model.GpsCoordinate
 import com.smartgallery.app.core.model.MediaItem
+import com.smartgallery.app.core.model.MediaKind
+import com.smartgallery.app.core.model.ProcessingStatus
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -58,6 +61,34 @@ object MediaMappers {
             ocrText = entity.ocrText,
             embedding = VectorMath.bytesToFloatArray(entity.embedding),
             failureReason = entity.failureReason
+        )
+    }
+
+    fun toDomain(item: MediaGridItem): MediaItem {
+        return MediaItem(
+            id = item.id,
+            mediaStoreId = item.mediaStoreId,
+            uriString = item.uriString,
+            displayName = "",
+            relativePath = "",
+            mimeType = "",
+            kind = item.kind,
+            dateAddedEpochMs = 0,
+            dateTakenEpochMs = item.dateTakenEpochMs,
+            dateModifiedEpochMs = item.dateModifiedEpochMs,
+            width = 0,
+            height = 0,
+            sizeBytes = 0,
+            durationMs = 0,
+            processingStatus = item.processingStatus,
+            exif = ExifMetadata(takenAtEpochMs = item.dateTakenEpochMs),
+            categories = emptyList(),
+            tags = emptyList(),
+            detectedObjects = emptyList(),
+            detectedFaces = emptyList(),
+            ocrText = "",
+            embedding = null,
+            failureReason = null
         )
     }
 

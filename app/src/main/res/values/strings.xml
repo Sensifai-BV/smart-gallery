@@ -57,7 +57,11 @@
     <string name="search_results_count">%1$d results</string>
 
     <!-- Indexing / processing -->
-    <string name="indexing_title">Indexing your library</string>
+    <string name="indexing_title">Building your gallery</string>
+    <string name="indexing_subtitle">Private, on-device AI is analyzing your photos and videos to make them searchable.</string>
+    <string name="indexing_status">Indexed %1$d of %2$d items</string>
+    <string name="indexing_status_empty">Checking your media library…</string>
+    <string name="indexing_browse_anyway">Browse anyway</string>
     <string name="indexing_progress">Indexing: %1$d/%2$d photos processed (%3$d%%)</string>
     <string name="indexing_complete">Library indexed</string>
     <string name="indexing_paused_thermal">Paused — device is warm</string>
@@ -90,14 +94,18 @@
     <string name="categories_see_all">See all</string>
     <string name="categories_empty">Categories appear after the first photos are indexed.</string>
     <string name="category_vehicles">Vehicles</string>
-    <string name="category_animals">Animals &amp; pets</string>
+    <string name="category_animals">Animals</string>
     <string name="category_food">Food</string>
     <string name="category_architecture">Architecture</string>
     <string name="category_nature">Nature</string>
     <string name="category_screenshots">Screenshots</string>
     <string name="category_documents">Documents</string>
     <string name="category_receipts">Receipts</string>
-    <string name="category_memes">Memes</string>
+    <string name="category_memes">Memes &amp; fun</string>
+    <string name="category_videos">Videos</string>
+    <string name="category_ids">IDs &amp; cards</string>
+    <string name="category_fashion">Fashion &amp; style</string>
+    <string name="category_chats">Chats</string>
     <string name="category_people">People</string>
     <string name="category_unknown_person">Person %1$d</string>
     <string name="category_unnamed_person">Unnamed person</string>

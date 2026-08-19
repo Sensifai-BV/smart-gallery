@@ -44,9 +44,9 @@ fun PhotoThumbnailItem(
             .size(256, 256)
             .precision(Precision.INEXACT)
             .allowHardware(true)
-            .crossfade(true)
-            .memoryCacheKey("thumb-${item.id}-${item.dateModifiedEpochMs}")
-            .diskCacheKey("thumb-${item.id}")
+            .crossfade(100)
+            .memoryCacheKey("thumb-${item.mediaStoreId}-${item.dateModifiedEpochMs}")
+            .diskCacheKey("thumb-${item.mediaStoreId}-${item.dateModifiedEpochMs}")
             .build()
     }
     Box(

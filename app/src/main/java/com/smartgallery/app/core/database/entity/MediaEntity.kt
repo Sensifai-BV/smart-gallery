@@ -105,3 +105,21 @@ data class MediaEntity(
         return result
     }
 }
+
+data class MediaGridItem(
+    @ColumnInfo(name = "id")
+    val id: Long,
+    @ColumnInfo(name = "media_store_id")
+    val mediaStoreId: Long,
+    @ColumnInfo(name = "uri_string")
+    val uriString: String,
+    @ColumnInfo(name = "date_taken_epoch_ms")
+    val dateTakenEpochMs: Long,
+    @ColumnInfo(name = "date_modified_epoch_ms")
+    val dateModifiedEpochMs: Long,
+    @ColumnInfo(name = "kind")
+    val kind: MediaKind,
+    @ColumnInfo(name = "processing_status")
+    val processingStatus: ProcessingStatus
+)
+

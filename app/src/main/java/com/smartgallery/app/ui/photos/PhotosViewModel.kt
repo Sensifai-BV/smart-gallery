@@ -3,6 +3,10 @@ package com.smartgallery.app.ui.photos
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.paging.PagingData
+import androidx.paging.cachedIn
+import androidx.paging.insertSeparators
+import androidx.paging.map
 import com.smartgallery.app.core.model.IndexingProgress
 import com.smartgallery.app.core.model.MediaItem
 import com.smartgallery.app.core.model.SearchFilters
@@ -10,10 +14,10 @@ import com.smartgallery.app.data.preferences.UserPreferences
 import com.smartgallery.app.data.repository.MediaRepository
 import com.smartgallery.app.ui.photos.components.SearchSuggestion
 import com.smartgallery.app.ui.util.DateHeaders
-import com.smartgallery.app.ui.util.GalleryRow
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -22,24 +26,25 @@ import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
+sealed class PagingItem {
+    data class Photo(val item: MediaItem) : PagingItem()
+    data class Header(val epochMs: Long) : PagingItem()
+}
+
 @Immutable
 data class PhotosUiState(
-    val rows: List<GalleryRow> = emptyList(),
-    val items: List<MediaItem> = emptyList(),
     val query: String = "",
     val searchActive: Boolean = false,
     val isSearching: Boolean = false,
-    val progress: IndexingProgress = IndexingProgress(),
     val bannerVisible: Boolean = true,
-    val unlocked: Boolean = false,
     val recents: List<String> = emptyList(),
     val suggestions: List<SearchSuggestion> = defaultSuggestions(),
-    val empty: Boolean = true,
     val resultCount: Int = 0
 )
 
@@ -61,13 +66,35 @@ class PhotosViewModel @Inject constructor(
     private val searchActive = MutableStateFlow(false)
     private val bannerVisible = MutableStateFlow(true)
 
+    val pagedMedia: Flow<PagingData<PagingItem>> = repository.observePagedMedia()
+        .map { pagingData ->
+            pagingData.map { PagingItem.Photo(it) }
+                .insertSeparators { before, after ->
+                    val afterItem = (after as? PagingItem.Photo)?.item ?: return@insertSeparators null
+                    val beforeItem = (before as? PagingItem.Photo)?.item
+                    if (beforeItem == null || !DateHeaders.isSameDay(beforeItem.dateTakenEpochMs, afterItem.dateTakenEpochMs)) {
+                        PagingItem.Header(afterItem.dateTakenEpochMs)
+                    } else {
+                        null
+                    }
+                }
+        }
+        .cachedIn(viewModelScope)
+
+    val indexingProgress: StateFlow<IndexingProgress> = repository.observeIndexingProgress()
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = IndexingProgress()
+        )
+
     @OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
-    private val visibleItems = query
+    val searchResults: Flow<List<MediaItem>> = query
         .debounce { if (it.isEmpty()) 0L else 180L }
         .distinctUntilChanged()
         .flatMapLatest { text ->
             if (text.isBlank()) {
-                repository.observeMedia()
+                flowOf(emptyList())
             } else {
                 flow {
                     emit(repository.search(text, SearchFilters()).items)
@@ -76,26 +103,18 @@ class PhotosViewModel @Inject constructor(
         }
 
     val state: StateFlow<PhotosUiState> = combine(
-        visibleItems,
         query,
         searchActive,
         bannerVisible,
-        combine(repository.observeIndexingProgress(), preferences.recentSearches, ::Pair)
-    ) { items, q, active, banner, (progress, recents) ->
-        val unlocked = progress.unlocked || items.isNotEmpty()
+        preferences.recentSearches
+    ) { q, active, banner, recents ->
         PhotosUiState(
-            rows = DateHeaders.group(items),
-            items = items,
             query = q,
             searchActive = active,
             isSearching = q.isNotBlank(),
-            progress = progress,
             bannerVisible = banner,
-            unlocked = unlocked,
             recents = recents,
-            suggestions = defaultSuggestions(),
-            empty = items.isEmpty(),
-            resultCount = items.size
+            suggestions = defaultSuggestions()
         )
     }.stateIn(
         scope = viewModelScope,
@@ -130,5 +149,3 @@ class PhotosViewModel @Inject constructor(
         viewModelScope.launch { repository.startIndexing(force = true) }
     }
 }
-
-

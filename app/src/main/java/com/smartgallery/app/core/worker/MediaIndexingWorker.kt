@@ -1,17 +1,21 @@
 package com.smartgallery.app.core.worker
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.util.Log
+import androidx.core.app.NotificationCompat
 import androidx.hilt.work.HiltWorker
 import androidx.work.CoroutineWorker
 import androidx.work.ForegroundInfo
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
-import androidx.core.app.NotificationCompat
 import com.smartgallery.app.R
+import com.smartgallery.app.core.ai.FaceCrop
 import com.smartgallery.app.core.ai.FaceRecognitionEngine
 import com.smartgallery.app.core.ai.ImagePreprocessor
+import com.smartgallery.app.core.ai.MediaTaxonomyEngine
 import com.smartgallery.app.core.ai.MobileClipEmbedder
 import com.smartgallery.app.core.ai.OcrEngine
 import com.smartgallery.app.core.ai.ThermalBatteryMonitor
@@ -24,16 +28,13 @@ import com.smartgallery.app.core.database.entity.IndexingStateEntity
 import com.smartgallery.app.core.database.util.VectorMath
 import com.smartgallery.app.core.mediastore.MediaStoreScanner
 import com.smartgallery.app.core.model.DetectedFace
+import com.smartgallery.app.core.model.DetectedObject
 import com.smartgallery.app.core.model.IndexingProgress
+import com.smartgallery.app.core.model.MediaKind
 import com.smartgallery.app.core.model.ProcessingStatus
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.sync.Semaphore
-import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 
 @HiltWorker
@@ -47,7 +48,8 @@ class MediaIndexingWorker @AssistedInject constructor(
     private val detector: YoloObjectDetector,
     private val faces: FaceRecognitionEngine,
     private val ocr: OcrEngine,
-    private val thermal: ThermalBatteryMonitor
+    private val thermal: ThermalBatteryMonitor,
+    private val taxonomyEngine: MediaTaxonomyEngine
 ) : CoroutineWorker(appContext, params) {
 
     override suspend fun doWork(): Result = withContext(Dispatchers.Default) {
@@ -96,17 +98,11 @@ class MediaIndexingWorker @AssistedInject constructor(
                 )
                 thermal.awaitReady()
             }
-            val batchSize = thermal.current().recommendedBatchSize.coerceAtLeast(1)
-            val pending = dao.getByStatus(ProcessingStatus.PENDING, batchSize)
+            val pending = dao.getByStatus(ProcessingStatus.PENDING, 1)
             if (pending.isEmpty()) break
-            val semaphore = Semaphore(permits = minOf(4, batchSize))
-            coroutineScope {
-                pending.map { entity ->
-                    async(Dispatchers.Default) {
-                        semaphore.withPermit { processOne(entity.id) }
-                    }
-                }.awaitAll()
-            }
+            
+            processOne(pending.first().id)
+            
             persistProgress(isRunning = true)
             val indexed = dao.countByStatus(ProcessingStatus.INDEXED)
             if (indexed >= IndexingProgress.UNLOCK_THRESHOLD) {
@@ -121,8 +117,130 @@ class MediaIndexingWorker @AssistedInject constructor(
         dao.updateStatus(id, ProcessingStatus.ANALYZING)
         try {
             val uri = Uri.parse(entity.uriString)
-            val bitmap = preprocessor.decodeBounded(applicationContext.contentResolver, uri, maxEdge = 1024)
-            if (bitmap == null) {
+            val categories = mutableSetOf<String>()
+            var finalEmbedding: FloatArray? = null
+            var ocrText = ""
+            var failureReason: String? = null
+            var finalObjects = emptyList<DetectedObject>()
+            var finalFaces = emptyList<DetectedFace>()
+            var observations = emptyList<FaceObservationEntity>()
+
+            if (entity.kind == MediaKind.VIDEO) {
+                val retriever = MediaMetadataRetriever()
+                try {
+                    retriever.setDataSource(applicationContext, uri)
+                    val durationStr = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)
+                    val durationMs = durationStr?.toLongOrNull() ?: 0L
+                    
+                    val t1 = 0L
+                    val t2 = (durationMs / 2) * 1000L
+                    
+                    val frames = listOfNotNull(
+                        retriever.getFrameAtTime(t1, MediaMetadataRetriever.OPTION_CLOSEST_SYNC),
+                        retriever.getFrameAtTime(t2, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+                    )
+
+                    if (frames.isNotEmpty()) {
+                        val embeddings = mutableListOf<FloatArray>()
+                        val frameObjects = mutableListOf<DetectedObject>()
+                        val frameFaces = mutableListOf<FaceCrop>()
+                        
+                        frames.forEach { frame ->
+                            val software = preprocessor.softwareCopy(frame)
+                            val emb = embedder.embedImage(software)
+                            embeddings.add(emb)
+                            categories.addAll(taxonomyEngine.classify(emb))
+                            frameObjects.addAll(detector.detect(software))
+                            val ocrRes = ocr.recognize(software)
+                            if (ocrRes.text.length > ocrText.length) ocrText = ocrRes.text
+                            frameFaces.addAll(faces.analyze(software))
+                            if (software !== frame) software.recycle()
+                            frame.recycle()
+                        }
+
+                        if (embeddings.isNotEmpty()) {
+                            val avgEmb = FloatArray(VectorMath.EMBEDDING_DIM)
+                            embeddings.forEach { emb ->
+                                for (i in emb.indices) avgEmb[i] += emb[i]
+                            }
+                            finalEmbedding = VectorMath.l2NormalizeInPlace(avgEmb)
+                        }
+                        
+                        finalObjects = frameObjects.groupBy { it.label }
+                            .map { (_, list) -> list.maxBy { it.confidence } }
+                        
+                        val faceResults = processFaces(entity.id, entity.uriString, frameFaces)
+                        finalFaces = faceResults.first
+                        observations = faceResults.second
+                        
+                        categories.add("videos")
+                    } else {
+                        failureReason = "extract_frame_failed"
+                    }
+                } catch (e: Exception) {
+                    Log.w(TAG, "Video processing failed for $id", e)
+                    failureReason = "video_processing_failed"
+                } finally {
+                    try { retriever.release() } catch (_: Exception) {}
+                }
+            } else {
+                val bitmap = preprocessor.decodeBounded(applicationContext.contentResolver, uri, maxEdge = 1024)
+                if (bitmap != null) {
+                    val emb = embedder.embedImage(bitmap)
+                    finalEmbedding = emb
+                    categories.addAll(taxonomyEngine.classify(emb))
+                    val ocrRes = ocr.recognize(bitmap)
+                    ocrText = ocrRes.text
+                    finalObjects = detector.detect(bitmap)
+                    val faceCrops = faces.analyze(bitmap)
+                    val faceResults = processFaces(entity.id, entity.uriString, faceCrops)
+                    finalFaces = faceResults.first
+                    observations = faceResults.second
+                    
+                    // Screenshot heuristics
+                    if (entity.uriString.contains("Screenshots", ignoreCase = true) || 
+                        entity.uriString.contains("Screen records", ignoreCase = true)) {
+                        categories.add("screenshots")
+                    }
+                    
+                    bitmap.recycle()
+                } else {
+                    failureReason = "decode_failed"
+                }
+            }
+
+            if (failureReason == null && finalEmbedding != null) {
+                applyOcrHeuristics(ocrText, categories)
+                
+                if (finalFaces.isNotEmpty()) categories.add("people")
+
+                val tags = (finalObjects.map { it.label } + categories).distinct()
+                val exif = scanner.readExif(uri)
+                
+                dao.updateInference(
+                    id = id,
+                    status = ProcessingStatus.INDEXED,
+                    categoriesJson = MediaMappers.encodeStringList(categories.toList()),
+                    tagsJson = MediaMappers.encodeStringList(tags),
+                    detectedLabelsJson = MediaMappers.encodeObjects(finalObjects),
+                    facesJson = MediaMappers.encodeFaces(finalFaces),
+                    ocrText = ocrText,
+                    embedding = VectorMath.floatArrayToBytes(finalEmbedding),
+                    failureReason = null,
+                    indexedAt = System.currentTimeMillis(),
+                    city = exif.city ?: entity.city,
+                    country = exif.country ?: entity.country,
+                    cameraMake = exif.cameraMake ?: entity.cameraMake,
+                    cameraModel = exif.cameraModel ?: entity.cameraModel,
+                    iso = exif.iso ?: entity.iso,
+                    shutterSpeed = exif.shutterSpeed ?: entity.shutterSpeed,
+                    aperture = exif.aperture ?: entity.aperture,
+                    focalLength = exif.focalLength ?: entity.focalLength,
+                    latitude = exif.gps?.latitude ?: entity.latitude,
+                    longitude = exif.gps?.longitude ?: entity.longitude
+                )
+                dao.replaceObservations(entity.id, observations)
+            } else {
                 dao.updateInference(
                     id = id,
                     status = ProcessingStatus.FAILED,
@@ -132,7 +250,7 @@ class MediaIndexingWorker @AssistedInject constructor(
                     facesJson = entity.facesJson,
                     ocrText = entity.ocrText,
                     embedding = null,
-                    failureReason = "decode_failed",
+                    failureReason = failureReason ?: "unknown_error",
                     indexedAt = System.currentTimeMillis(),
                     city = entity.city,
                     country = entity.country,
@@ -145,157 +263,94 @@ class MediaIndexingWorker @AssistedInject constructor(
                     latitude = entity.latitude,
                     longitude = entity.longitude
                 )
-                return
             }
-            val exif = scanner.readExif(uri)
-            val embedding = embedder.embedImage(bitmap)
-            val objects = detector.detect(bitmap)
-            val categories = detector.toCategories(objects).toMutableList()
-            val ocrResult = if (entity.kind.name == "IMAGE") ocr.recognize(bitmap) else
-                com.smartgallery.app.core.ai.OcrResult("", false)
+        } catch (error: Exception) {
+            Log.w(TAG, "Failed to index media $id", error)
+            dao.updateStatus(id, ProcessingStatus.FAILED)
+        }
+    }
 
-            // Detect memes
-            if (ocrResult.text.length > 20 && !ocrResult.isDocumentLike &&
-                "documents" !in categories && "receipts" !in categories
-            ) {
-                if ("memes" !in categories) categories += "memes"
-            }
+    private fun applyOcrHeuristics(text: String, categories: MutableSet<String>) {
+        if (text.isBlank()) return
+        val lower = text.lowercase()
+        val docPatterns = listOf("contract", "invoice", "receipt", "total", "tax", "billing", "statement", "report")
+        if (docPatterns.any { lower.contains(it) }) {
+            categories.add("documents")
+            if (lower.contains("receipt") || lower.contains("total")) categories.add("receipts")
+        }
+        val chatPatterns = listOf("delivered", "read", "type a message", "online", "last seen")
+        if (chatPatterns.any { lower.contains(it) }) {
+            categories.add("chats")
+            categories.add("screenshots")
+        }
+        if (text.length > 30 && categories.contains("screenshots") && !categories.contains("documents")) {
+            categories.add("memes")
+        }
+    }
 
-            if (ocrResult.isDocumentLike) {
-                if ("documents" !in categories) categories += "documents"
-                if (ocrResult.text.contains(Regex("(?i)total|receipt|tax|invoice")) && "receipts" !in categories) {
-                    categories += "receipts"
-                }
-            }
-            val faceCrops = faces.analyze(bitmap)
-
-            // Strict animal detection if faces are present
-            if (faceCrops.isNotEmpty() && "animals" in categories) {
-                val strongAnimal = objects.any {
-                    it.label in YoloObjectDetector.ANIMALS &&
-                        (it.confidence > 0.7f || (it.right - it.left) * (it.bottom - it.top) > 0.20f)
-                }
-                if (!strongAnimal) categories.remove("animals")
-            }
-
-            // Remove animals if it's likely a logo in an ad
-            if (ocrResult.text.length > 20 && !ocrResult.isDocumentLike && "animals" in categories) {
-                val largeAnimal = objects.any {
-                    it.label in YoloObjectDetector.ANIMALS &&
-                        (it.right - it.left) * (it.bottom - it.top) >= 0.10f
-                }
-                if (!largeAnimal) categories.remove("animals")
-            }
-            val existingClusters = dao.getClusters().mapNotNull { cluster ->
-                val centroid = VectorMath.bytesToFloatArray(cluster.centroid) ?: return@mapNotNull null
-                cluster.id to centroid
-            }
-            val assignedIds = faces.assignClusters(faceCrops.map { it.embedding }, existingClusters)
-            val resolvedFaces = ArrayList<DetectedFace>(faceCrops.size)
-            val observations = ArrayList<FaceObservationEntity>(faceCrops.size)
-            for (index in faceCrops.indices) {
-                val crop = faceCrops[index]
-                var clusterId = assignedIds[index]
-                if (clusterId == null) {
-                    val created = dao.insertCluster(
-                        FaceClusterEntity(
-                            displayName = null,
-                            coverUriString = entity.uriString,
-                            memberCount = 1,
-                            centroid = VectorMath.floatArrayToBytes(crop.embedding),
+    private suspend fun processFaces(
+        mediaId: Long,
+        uriString: String,
+        crops: List<FaceCrop>
+    ): Pair<List<DetectedFace>, List<FaceObservationEntity>> {
+        if (crops.isEmpty()) return Pair(emptyList(), emptyList())
+        val existingClusters = dao.getClusters().mapNotNull { cluster ->
+            val centroid = VectorMath.bytesToFloatArray(cluster.centroid) ?: return@mapNotNull null
+            cluster.id to centroid
+        }
+        val assignedIds = faces.assignClusters(crops.map { it.embedding }, existingClusters)
+        val resolvedFaces = ArrayList<DetectedFace>(crops.size)
+        val observations = ArrayList<FaceObservationEntity>(crops.size)
+        for (index in crops.indices) {
+            val crop = crops[index]
+            var clusterId = assignedIds[index]
+            if (clusterId == null) {
+                clusterId = dao.insertCluster(
+                    FaceClusterEntity(
+                        displayName = null,
+                        coverUriString = uriString,
+                        memberCount = 1,
+                        centroid = VectorMath.floatArrayToBytes(crop.embedding),
+                        updatedAtEpochMs = System.currentTimeMillis()
+                    )
+                )
+            } else {
+                val existing = dao.getCluster(clusterId)
+                if (existing != null) {
+                    val old = VectorMath.bytesToFloatArray(existing.centroid)
+                    val merged = if (old == null) {
+                        crop.embedding
+                    } else {
+                        val mixed = FloatArray(crop.embedding.size) { i ->
+                            (old.getOrElse(i) { 0f } * existing.memberCount + crop.embedding[i]) /
+                                (existing.memberCount + 1)
+                        }
+                        VectorMath.l2NormalizeInPlace(mixed)
+                    }
+                    dao.updateCluster(
+                        existing.copy(
+                            memberCount = existing.memberCount + 1,
+                            coverUriString = existing.coverUriString ?: uriString,
+                            centroid = VectorMath.floatArrayToBytes(merged),
                             updatedAtEpochMs = System.currentTimeMillis()
                         )
                     )
-                    clusterId = created
-                } else {
-                    val existing = dao.getCluster(clusterId)
-                    if (existing != null) {
-                        val old = VectorMath.bytesToFloatArray(existing.centroid)
-                        val merged = if (old == null) {
-                            crop.embedding
-                        } else {
-                            val mixed = FloatArray(crop.embedding.size) { i ->
-                                (old.getOrElse(i) { 0f } * existing.memberCount + crop.embedding[i]) /
-                                    (existing.memberCount + 1)
-                            }
-                            VectorMath.l2NormalizeInPlace(mixed)
-                        }
-                        dao.updateCluster(
-                            existing.copy(
-                                memberCount = existing.memberCount + 1,
-                                coverUriString = existing.coverUriString ?: entity.uriString,
-                                centroid = VectorMath.floatArrayToBytes(merged),
-                                updatedAtEpochMs = System.currentTimeMillis()
-                            )
-                        )
-                    }
                 }
-                val named = dao.getCluster(clusterId)?.displayName
-                resolvedFaces += crop.face.copy(clusterId = clusterId, displayName = named)
-                observations += FaceObservationEntity(
-                    mediaId = entity.id,
-                    clusterId = clusterId,
-                    confidence = crop.face.confidence,
-                    left = crop.face.left,
-                    top = crop.face.top,
-                    right = crop.face.right,
-                    bottom = crop.face.bottom,
-                    embedding = VectorMath.floatArrayToBytes(crop.embedding)
-                )
             }
-            if (resolvedFaces.isNotEmpty() && "people" !in categories) {
-                categories += "people"
-            }
-            val tags = (objects.map { it.label } + categories).distinct()
-            dao.updateInference(
-                id = id,
-                status = ProcessingStatus.INDEXED,
-                categoriesJson = MediaMappers.encodeStringList(categories),
-                tagsJson = MediaMappers.encodeStringList(tags),
-                detectedLabelsJson = MediaMappers.encodeObjects(objects),
-                facesJson = MediaMappers.encodeFaces(resolvedFaces),
-                ocrText = ocrResult.text,
-                embedding = VectorMath.floatArrayToBytes(embedding),
-                failureReason = null,
-                indexedAt = System.currentTimeMillis(),
-                city = exif.city ?: entity.city,
-                country = exif.country ?: entity.country,
-                cameraMake = exif.cameraMake ?: entity.cameraMake,
-                cameraModel = exif.cameraModel ?: entity.cameraModel,
-                iso = exif.iso ?: entity.iso,
-                shutterSpeed = exif.shutterSpeed ?: entity.shutterSpeed,
-                aperture = exif.aperture ?: entity.aperture,
-                focalLength = exif.focalLength ?: entity.focalLength,
-                latitude = exif.gps?.latitude ?: entity.latitude,
-                longitude = exif.gps?.longitude ?: entity.longitude
-            )
-            dao.replaceObservations(entity.id, observations)
-            if (!bitmap.isRecycled) bitmap.recycle()
-        } catch (error: Exception) {
-            Log.w(TAG, "Failed to index media $id", error)
-            dao.updateInference(
-                id = id,
-                status = ProcessingStatus.FAILED,
-                categoriesJson = entity.categoriesJson,
-                tagsJson = entity.tagsJson,
-                detectedLabelsJson = entity.detectedLabelsJson,
-                facesJson = entity.facesJson,
-                ocrText = entity.ocrText,
-                embedding = null,
-                failureReason = error.message?.take(180),
-                indexedAt = System.currentTimeMillis(),
-                city = entity.city,
-                country = entity.country,
-                cameraMake = entity.cameraMake,
-                cameraModel = entity.cameraModel,
-                iso = entity.iso,
-                shutterSpeed = entity.shutterSpeed,
-                aperture = entity.aperture,
-                focalLength = entity.focalLength,
-                latitude = entity.latitude,
-                longitude = entity.longitude
+            val named = dao.getCluster(clusterId)?.displayName
+            resolvedFaces += crop.face.copy(clusterId = clusterId, displayName = named)
+            observations += FaceObservationEntity(
+                mediaId = mediaId,
+                clusterId = clusterId,
+                confidence = crop.face.confidence,
+                left = crop.face.left,
+                top = crop.face.top,
+                right = crop.face.right,
+                bottom = crop.face.bottom,
+                embedding = VectorMath.floatArrayToBytes(crop.embedding)
             )
         }
+        return Pair(resolvedFaces, observations)
     }
 
     private suspend fun persistProgress(

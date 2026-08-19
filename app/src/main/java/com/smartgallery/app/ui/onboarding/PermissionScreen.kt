@@ -206,19 +206,23 @@ fun PermissionScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     when (current) {
                         PermissionPhase.INTRO, PermissionPhase.GRANTED -> {
+                            Button(
+                                onClick = {
+                                    if (hasMediaAccess(context)) viewModel.complete(onFinished)
+                                    else launcher.launch(requiredMediaPermissions())
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            ) { Text(stringResource(R.string.permission_grant)) }
+
                             if (pagerState.currentPage < pages.lastIndex) {
-                                Button(
-                                    onClick = { scope.launch { pagerState.animateScrollToPage(pagerState.currentPage + 1) } },
-                                    modifier = Modifier.fillMaxWidth()
-                                ) { Text(stringResource(R.string.next)) }
-                            } else {
-                                Button(
+                                OutlinedButton(
                                     onClick = {
-                                        if (hasMediaAccess(context)) viewModel.complete(onFinished)
-                                        else launcher.launch(requiredMediaPermissions())
+                                        scope.launch {
+                                            pagerState.animateScrollToPage(pagerState.currentPage + 1)
+                                        }
                                     },
                                     modifier = Modifier.fillMaxWidth()
-                                ) { Text(stringResource(R.string.permission_grant)) }
+                                ) { Text(stringResource(R.string.next)) }
                             }
                         }
                         PermissionPhase.RATIONALE -> {

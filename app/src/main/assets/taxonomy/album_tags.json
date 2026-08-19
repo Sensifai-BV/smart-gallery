@@ -1,0 +1,107 @@
+{
+  "albums": [
+    {
+      "key": "videos",
+      "prompts": [
+        "a video", "moving images", "a movie clip", "cinematic video", "video recording",
+        "footage from a camera", "a short film", "recorded video", "video clip", "a scene from a video"
+      ]
+    },
+    {
+      "key": "people",
+      "prompts": [
+        "a person", "a portrait of a person", "a group of people", "a selfie", "human face",
+        "a man", "a woman", "a child", "a baby", "people standing", "people sitting",
+        "a crowd of people", "someone smiling", "a close up of a face", "friends together",
+        "family photo", "social gathering", "individual portrait", "human being"
+      ]
+    },
+    {
+      "key": "animals",
+      "prompts": [
+        "a dog", "a cat", "a pet", "wildlife", "a bird", "an animal",
+        "a puppy", "a kitten", "a domestic animal", "a golden retriever", "a german shepherd",
+        "a tabby cat", "a lion", "a tiger", "a horse", "a cow", "a sheep", "a pig",
+        "animals in nature", "a furry friend", "fauna", "creature"
+      ]
+    },
+    {
+      "key": "screenshots",
+      "prompts": [
+        "a screenshot", "phone screen capture", "user interface with status bar", "app settings page",
+        "mobile website screenshot", "system notification", "android ui", "ios ui",
+        "capture of a mobile application", "digital screen", "interface design", "software UI"
+      ]
+    },
+    {
+      "key": "chats",
+      "prompts": [
+        "a chat conversation", "whatsapp messages", "telegram chat", "text message bubbles",
+        "mobile chat interface", "instant messaging", "conversation history", "chat window",
+        "wechat chat", "imessage", "messenger bubbles", "typing on a phone"
+      ]
+    },
+    {
+      "key": "documents",
+      "prompts": [
+        "a document", "a contract", "an invoice", "a white paper with text", "a scanned page",
+        "a PDF document", "official paper", "business document", "text heavy page",
+        "form to fill", "printed document", "legal paper", "report", "article"
+      ]
+    },
+    {
+      "key": "receipts",
+      "prompts": [
+        "a store receipt", "a bill", "a grocery list", "a shopping ticket",
+        "transaction record", "payment confirmation", "sales slip", "purchase receipt"
+      ]
+    },
+    {
+      "key": "ids",
+      "prompts": [
+        "an identity card", "a passport", "a drivers license", "a credit card",
+        "a membership card", "travel document", "official identification", "plastic card ID",
+        "identification document", "government issued ID"
+      ]
+    },
+    {
+      "key": "memes",
+      "prompts": [
+        "a funny meme", "an image with impact font text", "a reaction image", "comic strip",
+        "internet humor", "social media joke", "humorous picture", "dank meme",
+        "meme with large text overlays", "funny internet culture image"
+      ]
+    },
+    {
+      "key": "fashion",
+      "prompts": [
+        "a person wearing stylish clothes", "an outfit", "street style fashion", "shoes",
+        "a handbag", "clothing items", "sneakers", "a jacket", "a dress", "accessories",
+        "model posing in fashion", "apparel", "wardrobe", "style and beauty"
+      ]
+    },
+    {
+      "key": "food",
+      "prompts": [
+        "a plate of food", "a meal", "delicious cuisine", "restaurant food", "cooking",
+        "beverage", "dessert", "fruit", "vegetables", "breakfast", "lunch", "dinner",
+        "gourmet dish", "snack", "tasty food"
+      ]
+    },
+    {
+      "key": "vehicles",
+      "prompts": [
+        "a car", "a truck", "a motorcycle", "a bicycle", "an airplane", "a boat", "a vehicle",
+        "automobile", "bus", "train", "suv", "sedan", "sports car", "traffic", "transportation"
+      ]
+    },
+    {
+      "key": "nature",
+      "prompts": [
+        "a landscape", "mountains", "a forest", "a beach with ocean", "sunset in nature",
+        "flowers", "a park", "trees", "a river", "lake", "scenic view", "outdoors",
+        "wilderness", "natural environment", "greenery"
+      ]
+    }
+  ]
+}

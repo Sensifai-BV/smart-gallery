@@ -49,6 +49,12 @@ object DateHeaders {
         }
         return rows
     }
+
+    fun isSameDay(ms1: Long, ms2: Long, zoneId: ZoneId = ZoneId.systemDefault()): Boolean {
+        val d1 = Instant.ofEpochMilli(ms1).atZone(zoneId).toLocalDate()
+        val d2 = Instant.ofEpochMilli(ms2).atZone(zoneId).toLocalDate()
+        return d1 == d2
+    }
 }
 
 sealed interface GalleryRow {

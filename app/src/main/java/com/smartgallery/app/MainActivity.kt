@@ -32,9 +32,9 @@ class MainActivity : ComponentActivity() {
                 val onboardingDone by preferences.onboardingComplete.collectAsState(initial = null)
                 
                 if (onboardingDone != null) {
-                    val startOnOnboarding = onboardingDone == false || !hasMediaAccess(this)
                     SmartGalleryNavGraph(
-                        startOnOnboarding = startOnOnboarding
+                        initialHasOnboarded = onboardingDone == true,
+                        initialHasPermission = hasMediaAccess(this)
                     )
                 }
             }

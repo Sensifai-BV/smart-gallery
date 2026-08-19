@@ -49,8 +49,12 @@
     <string name="search_filter_people">Personen</string>
     <string name="search_filter_places">Orte</string>
     <string name="search_results_count">%1$d Ergebnisse</string>
-    <string name="indexing_title">Ihre Bibliothek wird indexiert</string>
-    <string name="indexing_progress">Indexierung: %1$d/%2$d Fotos verarbeitet (%3$d %%)</string>
+    <string name="indexing_title">Galerie wird erstellt</string>
+    <string name="indexing_subtitle">Private On-Device-KI analysiert Ihre Fotos und Videos, um sie durchsuchbar zu machen.</string>
+    <string name="indexing_status">%1$d von %2$d Elementen indiziert</string>
+    <string name="indexing_status_empty">Medienbibliothek wird überprüft…</string>
+    <string name="indexing_browse_anyway">Trotzdem durchsuchen</string>
+    <string name="indexing_progress">Indizierung: %1$d/%2$d Fotos verarbeitet (%3$d%%)</string>
     <string name="indexing_complete">Bibliothek indexiert</string>
     <string name="indexing_paused_thermal">Pausiert — Gerät ist warm</string>
     <string name="indexing_paused_battery">Pausiert — Akku schwach</string>
@@ -85,7 +89,11 @@
     <string name="category_screenshots">Screenshots</string>
     <string name="category_documents">Dokumente</string>
     <string name="category_receipts">Belege</string>
-    <string name="category_memes">Memes</string>
+    <string name="category_memes">Memes &amp; Spaß</string>
+    <string name="category_videos">Videos</string>
+    <string name="category_ids">Ausweise &amp; Karten</string>
+    <string name="category_fashion">Mode &amp; Stil</string>
+    <string name="category_chats">Chats</string>
     <string name="category_people">Personen</string>
     <string name="category_unknown_person">Person %1$d</string>
     <string name="category_unnamed_person">Unbenannte Person</string>

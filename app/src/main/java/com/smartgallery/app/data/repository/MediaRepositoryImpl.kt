@@ -19,6 +19,10 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import androidx.paging.Pager
+import androidx.paging.PagingConfig
+import androidx.paging.PagingData
+import androidx.paging.map
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -33,6 +37,19 @@ class MediaRepositoryImpl @Inject constructor(
 
     override fun observeMedia(): Flow<List<MediaItem>> {
         return dao.observeAll().map { list -> list.map(MediaMappers::toDomain) }.distinctUntilChanged()
+    }
+
+    override fun observePagedMedia(): Flow<PagingData<MediaItem>> {
+        return Pager(
+            config = PagingConfig(
+                pageSize = 60,
+                prefetchDistance = 120,
+                enablePlaceholders = true
+            ),
+            pagingSourceFactory = { dao.getPagingSource() }
+        ).flow.map { pagingData ->
+            pagingData.map(MediaMappers::toDomain)
+        }
     }
 
     override fun observeMedia(id: Long): Flow<MediaItem?> {

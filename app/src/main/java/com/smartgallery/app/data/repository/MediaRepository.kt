@@ -8,9 +8,11 @@ import com.smartgallery.app.core.model.SearchFilters
 import com.smartgallery.app.core.model.SearchResult
 import com.smartgallery.app.core.model.TimelineEvent
 import kotlinx.coroutines.flow.Flow
+import androidx.paging.PagingData
 
 interface MediaRepository {
     fun observeMedia(): Flow<List<MediaItem>>
+    fun observePagedMedia(): Flow<PagingData<MediaItem>>
     fun observeMedia(id: Long): Flow<MediaItem?>
     fun observeIndexingProgress(): Flow<IndexingProgress>
     fun observeUnanalyzedCount(): Flow<Int>
