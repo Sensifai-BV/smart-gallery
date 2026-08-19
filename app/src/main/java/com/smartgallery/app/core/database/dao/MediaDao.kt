@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.Flow
 
 data class CategorySignal(
     @ColumnInfo(name = "primary_key") val primaryKey: String?,
+    @ColumnInfo(name = "primary_score") val primaryScore: Float? = null,
     @ColumnInfo(name = "static_categories_json") val staticCategoriesJson: String,
     @ColumnInfo(name = "uri_string") val uriString: String
 )
@@ -227,7 +228,7 @@ interface MediaDao {
 
     @Query(
         """
-        SELECT primary_key, static_categories_json, uri_string
+        SELECT primary_key, primary_score, static_categories_json, uri_string
         FROM media
         WHERE processing_status = 'INDEXED'
         """

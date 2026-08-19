@@ -4,6 +4,7 @@ import com.smartgallery.app.core.model.DetectedFace
 import com.smartgallery.app.core.model.DetectedObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -31,6 +32,8 @@ class MediaObjectIndexerTest {
     private val vectorTie = makeUnitVector(13)
     private val vectorHandbag = makeUnitVector(14)
     private val vectorDress = makeUnitVector(15)
+    private val vectorBeach = makeUnitVector(16)
+    private val vectorForest = makeUnitVector(17)
 
     private fun makeUnitVector(index: Int): FloatArray {
         val arr = FloatArray(512)
@@ -58,7 +61,9 @@ class MediaObjectIndexerTest {
                 "outfit" to listOf("fashion"),
                 "dress" to listOf("fashion"),
                 "person" to listOf("people"),
-                "portrait" to listOf("people", "portraits")
+                "portrait" to listOf("people", "portraits"),
+                "beach" to listOf("nature", "travel", "landscapes"),
+                "forest" to listOf("nature", "landscapes")
             )
             override val aliases: Map<String, List<String>> = mapOf(
                 "exam_paper" to listOf("exam", "test", "quiz", "homework"),
@@ -86,7 +91,9 @@ class MediaObjectIndexerTest {
                 "person" to vectorPerson,
                 "dog" to vectorDog,
                 "meme" to vectorMeme,
-                "chat_screenshot" to vectorChat
+                "chat_screenshot" to vectorChat,
+                "beach" to vectorBeach,
+                "forest" to vectorForest
             )
         )
 
@@ -293,30 +300,194 @@ class MediaObjectIndexerTest {
 
         val result = indexer.index(signals, rawObjects)
 
-        assertEquals("unlabeled", result.primaryKey)
+        // YOLO car without CLIP agreement fails V1 gate; primary must NOT be car, and MUST be a real key (not in BANNED_KEYS)
+        assertNotEquals("car", result.primaryKey)
+        assertFalse(MediaObjectIndexer.BANNED_KEYS.contains(result.primaryKey))
+        assertFalse(result.staticAlbums.contains("vehicles"))
     }
 
     @Test
-    fun testRule4_TinyYoloBlobFilteredOut() {
-        // YOLO box with area < 0.04 (e.g. 0.1 x 0.1 = 0.01)
+    fun testNatureKeyBeachCanBePrimary() {
         val signals = TaxonomySignals(
-            relativePath = "DCIM/Camera/random.jpg",
+            relativePath = "DCIM/Camera/beach_trip.jpg",
             mime = "image/jpeg",
             kind = "IMAGE",
             cameraMake = "Google",
             cameraModel = "Pixel 8",
-            embedding = vectorDog,
+            embedding = vectorBeach,
             ocrText = "",
+            yoloLabels = emptyList(),
+            faceCount = 0,
+            isVideo = false
+        )
+
+        val result = indexer.index(signals, emptyList())
+
+        assertEquals("beach", result.primaryKey)
+        assertTrue(result.staticAlbums.contains("nature"))
+        assertTrue(result.staticAlbums.contains("travel"))
+        assertFalse(MediaObjectIndexer.BANNED_KEYS.contains(result.primaryKey))
+    }
+
+    @Test
+    fun testScreenshotOfDog_PrimaryDogAndTagScreenshot() {
+        val signals = TaxonomySignals(
+            relativePath = "Pictures/Screenshots/dog_post.jpg",
+            mime = "image/jpeg",
+            kind = "IMAGE",
+            embedding = vectorDog,
+            ocrText = "Cute puppy playing in the park",
             yoloLabels = listOf("dog"),
             faceCount = 0,
             isVideo = false
         )
         val rawObjects = listOf(
-            DetectedObject(label = "dog", confidence = 0.90f, left = 0.0f, top = 0.0f, right = 0.1f, bottom = 0.1f)
+            DetectedObject(label = "dog", confidence = 0.85f, left = 0.1f, top = 0.1f, right = 0.8f, bottom = 0.8f)
         )
 
         val result = indexer.index(signals, rawObjects)
 
-        assertTrue(result.filteredObjects.isEmpty())
+        assertEquals("dog", result.primaryKey)
+        assertTrue(result.tags.containsKey("screenshot"))
+        assertTrue(result.staticAlbums.contains("animals"))
+        assertTrue(result.staticAlbums.contains("screenshots"))
+    }
+
+    @Test
+    fun testSection9_NoExif_CameraPath_ClipBeach_PrimaryBeachNotScreenshot() {
+        val signals = TaxonomySignals(
+            relativePath = "DCIM/Camera/IMG_20260819_120000.jpg",
+            displayName = "IMG_20260819_120000.jpg",
+            mime = "image/jpeg",
+            kind = "IMAGE",
+            cameraMake = null, // No EXIF
+            cameraModel = null,
+            iso = null,
+            aperture = null,
+            embedding = vectorBeach,
+            ocrText = "",
+            yoloLabels = emptyList(),
+            faceCount = 0,
+            isVideo = false
+        )
+
+        val result = indexer.index(signals, emptyList())
+
+        assertEquals("beach", result.primaryKey)
+        assertFalse(result.tags.containsKey("screenshot"))
+        assertFalse(result.staticAlbums.contains("screenshots"))
+        assertTrue(result.staticAlbums.contains("nature"))
+    }
+
+    @Test
+    fun testSection9_OcrJokeCaption_ClipMeme_MemeNotDocument() {
+        val signals = TaxonomySignals(
+            relativePath = "DCIM/Camera/funny.jpg",
+            mime = "image/jpeg",
+            kind = "IMAGE",
+            cameraMake = "Google",
+            cameraModel = "Pixel 8",
+            embedding = vectorMeme,
+            ocrText = "When you write eighty characters of a funny joke caption and hope it does not become a document!",
+            yoloLabels = emptyList(),
+            faceCount = 0,
+            isVideo = false
+        )
+
+        val result = indexer.index(signals, emptyList())
+
+        assertEquals("meme", result.primaryKey)
+        assertTrue(result.staticAlbums.contains("memes"))
+        assertFalse(result.staticAlbums.contains("documents"))
+    }
+
+    @Test
+    fun testSection9_OcrIbanAndAmounts_BankTransferNotCar() {
+        val signals = TaxonomySignals(
+            relativePath = "Download/statement.jpg",
+            mime = "image/jpeg",
+            kind = "IMAGE",
+            embedding = vectorBank,
+            ocrText = "IBAN DE89370400440532013000 transfer amount 1500.00 EUR total confirmed payment",
+            yoloLabels = listOf("car"),
+            faceCount = 0,
+            isVideo = false
+        )
+        val rawObjects = listOf(
+            DetectedObject(label = "car", confidence = 0.90f, left = 0.1f, top = 0.1f, right = 0.9f, bottom = 0.9f)
+        )
+
+        val result = indexer.index(signals, rawObjects)
+
+        assertEquals("bank_transfer", result.primaryKey)
+        assertTrue(result.staticAlbums.contains("documents"))
+        assertFalse(result.staticAlbums.contains("vehicles"))
+    }
+
+    @Test
+    fun testSection9_YoloCarHighConf_ClipBeach_PrimaryBeachNotCar() {
+        val signals = TaxonomySignals(
+            relativePath = "DCIM/Camera/beach.jpg",
+            mime = "image/jpeg",
+            kind = "IMAGE",
+            cameraMake = "Google",
+            cameraModel = "Pixel 8",
+            embedding = vectorBeach,
+            ocrText = "",
+            yoloLabels = listOf("car"),
+            faceCount = 0,
+            isVideo = false
+        )
+        val rawObjects = listOf(
+            DetectedObject(label = "car", confidence = 0.90f, left = 0.1f, top = 0.1f, right = 0.9f, bottom = 0.9f)
+        )
+
+        val result = indexer.index(signals, rawObjects)
+
+        assertEquals("beach", result.primaryKey)
+        assertFalse(result.staticAlbums.contains("vehicles"))
+    }
+
+    @Test
+    fun testSection7_TypePhoto_ForestClipWins_PrimaryForest() {
+        val signals = TaxonomySignals(
+            relativePath = "DCIM/Camera/forest_hike.jpg",
+            displayName = "forest_hike.jpg",
+            mime = "image/jpeg",
+            kind = "IMAGE",
+            cameraMake = "Google",
+            cameraModel = "Pixel 8",
+            embedding = vectorForest,
+            ocrText = "",
+            yoloLabels = emptyList(),
+            faceCount = 0,
+            isVideo = false
+        )
+
+        val result = indexer.index(signals, emptyList())
+
+        assertEquals("forest", result.primaryKey)
+        assertTrue(result.staticAlbums.contains("nature"))
+        assertFalse(result.staticAlbums.contains("screenshots"))
+    }
+
+    @Test
+    fun testSection9_BannedKeysNeverReturned() {
+        for (banned in MediaObjectIndexer.BANNED_KEYS) {
+            val signals = TaxonomySignals(
+                relativePath = "DCIM/Camera/test.jpg",
+                mime = "image/jpeg",
+                kind = "IMAGE",
+                embedding = FloatArray(512),
+                ocrText = "",
+                yoloLabels = emptyList(),
+                faceCount = 0,
+                isVideo = false
+            )
+            val result = indexer.index(signals, emptyList())
+            assertNotEquals(banned, result.primaryKey)
+            assertFalse(result.tags.containsKey(banned))
+            assertFalse(result.staticAlbums.contains(banned))
+        }
     }
 }

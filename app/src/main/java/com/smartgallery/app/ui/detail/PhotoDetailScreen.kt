@@ -313,7 +313,7 @@ private fun MetadataSheet(
                 modifier = Modifier.padding(top = 8.dp)
             )
         } else {
-            MetaRow(stringResource(R.string.detail_primary_key), media.primaryKey ?: stringResource(R.string.unlabeled))
+            MetaRow(stringResource(R.string.detail_primary_key), media.primaryKey ?: stringResource(R.string.not_available))
             
             Row(
                 modifier = Modifier

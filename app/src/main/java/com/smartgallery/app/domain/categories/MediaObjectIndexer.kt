@@ -1,6 +1,7 @@
 package com.smartgallery.app.domain.categories
 
 import android.util.Log
+import com.smartgallery.app.core.ai.YoloObjectDetector
 import com.smartgallery.app.core.database.util.VectorMath
 import com.smartgallery.app.core.model.DetectedFace
 import com.smartgallery.app.core.model.DetectedObject
@@ -29,271 +30,276 @@ class MediaObjectIndexer @Inject constructor(
     ): FusedResult {
         val prototypes = phraseBank.getPrototypes()
         val clipScores = mutableMapOf<String, Float>()
-        
-        // 1. Raw CLIP Scoring (Pillar B referee)
+
+        // 1. Raw CLIP Scoring against all PhraseBank prototypes
         prototypes.forEach { (key, prototypeEmb) ->
             val sim = VectorMath.cosineSimilarity(signals.embedding, prototypeEmb)
             clipScores[key] = sim
         }
 
-        // 2. Early Priors
         val ocrLower = signals.ocrText.lowercase(Locale.US)
-        val ocrWords = ocrLower.split(Regex("[^a-z0-9_]+")).filter { it.isNotEmpty() }.toSet()
         val numericTokens = signals.ocrText.split(Regex("[^0-9]+")).filter { it.length >= 2 }.size
-        val hasDocKeywords = DOCUMENT_KEYWORDS.any { kw ->
-            if (kw.contains(" ")) ocrLower.contains(kw) else ocrWords.contains(kw)
-        }
-        val highClipDoc = (clipScores["document"] ?: 0f) >= 0.27f ||
-                (clipScores["receipt"] ?: 0f) >= 0.27f ||
-                (clipScores["exam_paper"] ?: 0f) >= 0.27f ||
-                (clipScores["bank_transfer"] ?: 0f) >= 0.27f
 
+        // Split candidate keys into TYPE keys and CONTENT keys
+        val contentScores = clipScores.filter { it.key !in TYPE_KEYS && it.key !in BANNED_KEYS }
+        val bestContentEntry = contentScores.maxByOrNull { it.value }
+        val bestContentKey = bestContentEntry?.key ?: "photo"
+        val bestContentScore = bestContentEntry?.value ?: 0f
+
+        val screenshotClip = clipScores["screenshot"] ?: 0f
+        val chatClip = clipScores["chat_screenshot"] ?: 0f
         val memeClip = clipScores["meme"] ?: 0f
-        val screenshotPrior = signals.screenshotPrior
-        val isMeme = memeClip >= 0.26f && (ocrLower.length in 5..200 || screenshotPrior)
+        val bankClip = clipScores["bank_transfer"] ?: 0f
+        val examClip = clipScores["exam_paper"] ?: 0f
+        val receiptClip = clipScores["receipt"] ?: 0f
+        val docClip = clipScores["document"] ?: 0f
 
-        // Document prior check (Section 7A R5)
-        val ocrDocumentPrior = !isMeme && (signals.ocrText.length >= 40 ||
-                numericTokens >= 6 ||
-                hasDocKeywords ||
-                highClipDoc)
+        val isExplicitScreenshotPath = signals.isExplicitScreenshotPath
+        val isChatOcr = CHAT_KEYWORDS.any { ocrLower.contains(it) }
+        val hasFinanceDocKeywords = FINANCE_KEYWORDS.any { ocrLower.contains(it) }
 
-        // 3. Filter YOLO Objects (Section 7A R4)
-        // Ignore a YOLO box unless ALL of these hold:
-        // - confidence >= 0.45 (raise to 0.55 for car, truck, bus, bird, horse, sheep, cow, elephant, bear, zebra, giraffe, umbrella, tie, handbag, suitcase, kite)
-        // - box area fraction >= 0.04 (tiny corner blobs are noise)
-        // - CLIP cosine(image, "a photo of a {label}") >= 0.18 OR label is person and SCRFD found face conf >= 0.5
+        // ====================================================================
+        // STAGE A — MEDIA TYPE (First match wins in strict order)
+        // ====================================================================
+
+        // A1: Chat Screenshot
+        val isChat = (isExplicitScreenshotPath || screenshotClip >= 0.30f || chatClip >= 0.28f) &&
+                isChatOcr && !hasFinanceDocKeywords
+
+        // A3: Meme
+        val isMeme = !isChat && memeClip >= 0.28f &&
+                ocrLower.length in 5..200 && !hasFinanceDocKeywords
+
+        // A4: Bank Transfer
+        val isBankTransfer = !isChat && !isMeme && (
+                (BANK_KEYWORDS.any { ocrLower.contains(it) } && numericTokens >= 2) ||
+                bankClip >= 0.32f
+        )
+
+        // A5: Exam Paper
+        val isExamPaper = !isChat && !isMeme && !isBankTransfer && (
+                (EXAM_KEYWORDS.any { ocrLower.contains(it) } && (ocrLower.contains("?") || numericTokens >= 2)) ||
+                examClip >= 0.32f
+        )
+
+        // A6: Receipt
+        val isReceipt = !isChat && !isMeme && !isBankTransfer && !isExamPaper && (
+                (RECEIPT_KEYWORDS.any { ocrLower.contains(it) } && numericTokens >= 2) ||
+                receiptClip >= 0.32f
+        )
+
+        // A7: Document (Strict keywords + structured text, never OCR length alone)
+        val isDocument = !isChat && !isMeme && !isBankTransfer && !isExamPaper && !isReceipt && (
+                (STRICT_DOC_KEYWORDS.any { ocrLower.contains(it) } && signals.ocrText.length >= 50) ||
+                docClip >= 0.32f
+        )
+
+        // A2: Screenshot (Generic UI capture when not a specific document or chat)
+        val isScreenshot = if (isChat || isBankTransfer || isExamPaper || isReceipt || isDocument || isMeme) {
+            false
+        } else if (isExplicitScreenshotPath) {
+            true
+        } else if (signals.hasCameraExif || bestContentScore >= 0.28f) {
+            false
+        } else {
+            screenshotClip >= 0.32f && bestContentScore < 0.24f
+        }
+
+        val mediaType = when {
+            isChat -> "chat_screenshot"
+            isBankTransfer -> "bank_transfer"
+            isExamPaper -> "exam_paper"
+            isReceipt -> "receipt"
+            isDocument -> "document"
+            isMeme -> "meme"
+            isScreenshot -> "screenshot"
+            else -> "photo"
+        }
+
+        // ====================================================================
+        // STAGE B — CONTENT & YOLO GATE
+        // ====================================================================
+
+        // V1 YOLO Gate (YOLO mass = 0 for primary selection; boxes for tags & objects)
         val filteredObjects = rawObjects.filter { obj ->
             val label = obj.label.lowercase(Locale.US)
+            if (label !in OFFICIAL_COCO) return@filter false
+
             val threshold = if (label in HIGH_BAR_COCO) 0.55f else 0.45f
             val areaFraction = ((obj.right - obj.left) * (obj.bottom - obj.top)).coerceIn(0f, 1f)
-            
+
             val passesConfidence = obj.confidence >= threshold
             val passesArea = areaFraction >= 0.04f
-            
+
             val clipVal = clipScores[label] ?: 0f
-            val clipAgreement = clipVal >= 0.18f || (label == "person" && faces.any { it.confidence >= 0.5f })
-            
+            val clipAgreement = clipVal >= 0.18f || (label == "person" && faces.any { it.confidence >= 0.50f })
+
             passesConfidence && passesArea && clipAgreement
         }
 
-        // 4. Compute Fused Scores
-        // score(key) = 0.55 * clipCosine + 0.30 * yoloMassNormalized + 0.15 * ocrBoost
-        val fusedScores = mutableMapOf<String, Float>()
-        clipScores.forEach { (key, score) ->
-            fusedScores[key] = score * 0.55f
-        }
-        
-        filteredObjects.forEach { obj ->
-            val key = obj.label.lowercase(Locale.US)
-            val areaFraction = ((obj.right - obj.left) * (obj.bottom - obj.top)).coerceIn(0f, 1f)
-            val yoloMass = (areaFraction * obj.confidence).coerceIn(0f, 1f)
-            fusedScores[key] = (fusedScores[key] ?: 0f) + yoloMass * 0.30f
-        }
-
-        assets.aliases.forEach { (key, tokens) ->
-            if (tokens.any { ocrLower.contains(it) }) {
-                fusedScores[key] = (fusedScores[key] ?: 0f) + 0.15f
-            }
-        }
-
-        // 5. Apply Vetoes
-
-        // Check screen boxes (faces inside TV/monitor/laptop/cell phone)
+        // Screen boxes (V7) & Real Faces
         val screens = rawObjects.filter { it.label in SCREEN_LABELS }
         val realFaces = faces.filter { face ->
-            screens.none { screen -> 
+            screens.none { screen ->
                 face.left >= (screen.left - 0.05f) && face.right <= (screen.right + 0.05f) &&
                 face.top >= (screen.top - 0.05f) && face.bottom <= (screen.bottom + 0.05f)
             }
         }
-        val hasStrongFace = realFaces.any { it.confidence >= 0.5f }
+        val hasStrongFace = realFaces.any { it.confidence >= 0.50f }
         val realFaceCount = realFaces.size
 
-        // Section 7.6: Chat Check
-        val isChatOcr = CHAT_KEYWORDS.any { ocrLower.contains(it) }
-        val isChat = (screenshotPrior || (clipScores["chat_screenshot"] ?: 0f) >= 0.26f) && isChatOcr
+        // Candidate content scores map (YOLO mass = 0 for primary)
+        val candidateContentScores = HashMap(contentScores)
 
-        // R5: DOCUMENT / TEXT / EXAM / BANK RECEIPT VETO
-        if (ocrDocumentPrior) {
-            VEHICLES.forEach { fusedScores.remove(it) }
-            ANIMALS.forEach { fusedScores.remove(it) }
-            DOC_VETO_KEYS.forEach { fusedScores.remove(it) }
-        }
-
-        // R6: FASHION VETO against tie / umbrella / handbag / bird
-        val fashionScores = FASHION_KEYS.map { it to (clipScores[it] ?: 0f) }
-        val maxFashion = fashionScores.maxByOrNull { it.second }
-        val maxFashionScore = maxFashion?.second ?: 0f
-        val maxFashionKey = maxFashion?.first ?: "shirt"
-
-        val fashionBeatsTargets = FASHION_VETO_TARGETS.any { target ->
-            maxFashionScore >= (clipScores[target] ?: 0f) + 0.03f
-        }
-        val fashionWithPerson = maxFashionScore >= 0.24f && (filteredObjects.any { it.label == "person" } || realFaceCount > 0)
-        val fashionVeto = (fashionBeatsTargets && maxFashionScore >= 0.22f) || fashionWithPerson
-
+        // V3 Fashion Veto (when photo)
+        val maxFashionScore = FASHION_KEYS.map { clipScores[it] ?: 0f }.maxOrNull() ?: 0f
+        val maxFashionTarget = FASHION_VETO_TARGETS.map { clipScores[it] ?: 0f }.maxOrNull() ?: 0f
+        val fashionVeto = maxFashionScore >= maxFashionTarget + 0.03f && maxFashionScore >= 0.20f
         if (fashionVeto) {
-            FASHION_VETO_TARGETS.forEach { fusedScores.remove(it) }
+            FASHION_VETO_TARGETS.forEach { candidateContentScores.remove(it) }
         }
 
-        // R7: HUMAN versus ANIMAL Agreement
-        val bestAnimalCLIP = ANIMALS.map { it to (clipScores[it] ?: 0f) }.maxByOrNull { it.second }
-        val bestAnimalYOLO = filteredObjects.filter { it.label in ANIMALS }.maxByOrNull { it.confidence }
-        
-        val passesAnimal = (bestAnimalYOLO != null && bestAnimalYOLO.confidence >= 0.50f && (bestAnimalCLIP?.second ?: 0f) >= 0.26f && (clipScores["person"] ?: 0f) < (bestAnimalCLIP?.second ?: 0f) + 0.02f) ||
-                           ((bestAnimalCLIP?.second ?: 0f) >= 0.32f && !hasStrongFace && !ocrDocumentPrior)
-
+        // V4 Human vs Animal
+        val bestAnimalCLIP = ANIMALS.map { clipScores[it] ?: 0f }.maxOrNull() ?: 0f
+        val passesAnimal = bestAnimalCLIP >= 0.26f && (!hasStrongFace || bestAnimalCLIP > (clipScores["person"] ?: 0f) + 0.04f)
         if (!passesAnimal) {
-            ANIMALS.forEach { fusedScores.remove(it) }
+            ANIMALS.forEach { candidateContentScores.remove(it) }
         }
 
-        // R7: People Gate
-        val passesPeople = (hasStrongFace || (filteredObjects.any { it.label == "person" && it.confidence >= 0.50f } && (clipScores["person"] ?: 0f) >= 0.26f)) &&
-                           !isMeme && !isChat && !ocrDocumentPrior
-        
+        // People Gate
+        val passesPeople = hasStrongFace
         if (!passesPeople) {
-            fusedScores.remove("person")
+            candidateContentScores.remove("person")
         }
 
-        // 6. Final Decision & Priority Selection
-        var primaryKey = "unlabeled"
-        var primaryScore = 0f
+        // Determine Primary Key
+        val bestSurvivingContentEntry = candidateContentScores.maxByOrNull { it.value }
+        val bestSurvivingKey = bestSurvivingContentEntry?.key ?: bestContentKey
+        val bestSurvivingScore = bestSurvivingContentEntry?.value ?: 0f
 
-        if (isChat) {
-            primaryKey = "chat_screenshot"
-            primaryScore = (clipScores["chat_screenshot"] ?: 0.5f).coerceAtLeast(0.35f)
-        } else if (isMeme && (memeClip >= (clipScores["person"] ?: 0f) || !passesPeople)) {
-            primaryKey = "meme"
-            primaryScore = memeClip
-        } else if (ocrDocumentPrior) {
-            // Pick primary_key IN {document, receipt, exam_paper, bank_transfer, screenshot, chat_screenshot}
-            val isBank = ocrLower.contains("iban") || ocrLower.contains("transfer") || ocrLower.contains("swift") ||
-                    ocrLower.contains("virement") || ocrLower.contains("überweisung") || ocrLower.contains("card") ||
-                    ocrLower.contains("payment") || (clipScores["bank_transfer"] ?: 0f) >= 0.27f
-            val isExam = ocrLower.contains("exam") || ocrLower.contains("quiz") || ocrLower.contains("homework") ||
-                    ocrLower.contains("score") || ocrLower.contains("question") || ocrLower.contains("answer") ||
-                    ocrLower.contains("student") || (clipScores["exam_paper"] ?: 0f) >= 0.27f
-            val isReceipt = ocrLower.contains("receipt") || ocrLower.contains("total") || ocrLower.contains("vat") ||
-                    ocrLower.contains("tax") || ocrLower.contains("beleg") || ocrLower.contains("reçu") ||
-                    (clipScores["receipt"] ?: 0f) >= 0.27f
+        var primaryKey: String
+        var primaryScore: Float
 
-            primaryKey = when {
-                isBank -> "bank_transfer"
-                isExam -> "exam_paper"
-                isReceipt -> "receipt"
-                screenshotPrior -> "screenshot"
-                else -> {
-                    val docBest = listOf("document", "receipt", "exam_paper", "bank_transfer")
-                        .maxByOrNull { clipScores[it] ?: 0f } ?: "document"
-                    docBest
-                }
-            }
-            primaryScore = (clipScores[primaryKey] ?: 0.5f).coerceAtLeast(0.35f)
-        } else if (fashionVeto && maxFashionScore >= 0.24f && (fusedScores.maxByOrNull { it.value }?.value ?: 0f) < maxFashionScore * 0.55f + 0.1f) {
-            primaryKey = maxFashionKey
-            primaryScore = maxFashionScore
+        if (mediaType == "photo") {
+            primaryKey = bestSurvivingKey
+            primaryScore = bestSurvivingScore
         } else {
-            // Find top candidate from fusedScores
-            val topEntry = fusedScores.maxByOrNull { it.value }
-            if (topEntry != null && topEntry.value >= 0.22f) {
-                primaryKey = topEntry.key
-                primaryScore = topEntry.value
+            // Non-photo media types (e.g. screenshot, chat_screenshot, meme, doc, exam, receipt, bank)
+            // Screenshot of a dog rule: if type in {screenshot, chat_screenshot} AND bestContent >= 0.28
+            // AND bestContent >= screenshotCLIP + 0.04 -> primary = content, tag = type
+            val typeClip = clipScores[mediaType] ?: 0f
+            if ((mediaType == "screenshot" || mediaType == "chat_screenshot") &&
+                bestSurvivingScore >= 0.28f &&
+                bestSurvivingScore >= typeClip + 0.04f) {
+                primaryKey = bestSurvivingKey
+                primaryScore = bestSurvivingScore
+            } else {
+                primaryKey = mediaType
+                primaryScore = (clipScores[mediaType] ?: 0.5f).coerceAtLeast(0.35f)
+            }
+        }
 
-                // Runner-up check:
-                // If runner-up within 0.04 with a much larger surviving box, prefer that box subject UNLESS ocrDocumentPrior or fashion veto fired.
-                val sortedEntries = fusedScores.entries.sortedByDescending { it.value }
-                if (sortedEntries.size >= 2) {
-                    val runnerUp = sortedEntries[1]
-                    if (topEntry.value - runnerUp.value <= 0.04f && runnerUp.value >= 0.22f) {
-                        val runnerUpBox = filteredObjects.find { it.label.equals(runnerUp.key, ignoreCase = true) }
-                        val topBox = filteredObjects.find { it.label.equals(topEntry.key, ignoreCase = true) }
-                        val runnerUpArea = runnerUpBox?.let { (it.right - it.left) * (it.bottom - it.top) } ?: 0f
-                        val topArea = topBox?.let { (it.right - it.left) * (it.bottom - it.top) } ?: 0f
-                        if (runnerUpArea > topArea * 1.5f && runnerUpArea >= 0.15f) {
-                            primaryKey = runnerUp.key
-                            primaryScore = runnerUp.value
-                        }
-                    }
+        // Final safety: never return banned keys
+        if (primaryKey in BANNED_KEYS || primaryKey.isBlank()) {
+            primaryKey = bestContentKey.takeIf { it !in BANNED_KEYS } ?: "photo"
+            primaryScore = bestContentScore
+        }
+
+        // ====================================================================
+        // TAGS & USEFULNESS
+        // ====================================================================
+
+        val candidateTags = mutableMapOf<String, Float>()
+
+        // If media type is non-photo, record it as a tag
+        if (mediaType != "photo") {
+            candidateTags[mediaType] = (clipScores[mediaType] ?: 0.9f).coerceAtLeast(0.4f)
+        }
+        if (isExplicitScreenshotPath || screenshotClip >= 0.25f) {
+            candidateTags["screenshot"] = screenshotClip.coerceAtLeast(0.5f)
+        }
+
+        // Content tags with CLIP >= 0.24
+        clipScores.forEach { (key, score) ->
+            if (key != primaryKey && key !in BANNED_KEYS && key !in TYPE_KEYS && score >= 0.24f) {
+                candidateTags[key] = score
+            }
+        }
+
+        // Filtered YOLO object tags if clipSim >= 0.18
+        filteredObjects.forEach { obj ->
+            val key = obj.label.lowercase(Locale.US)
+            if (key !in BANNED_KEYS) {
+                val clipVal = clipScores[key] ?: 0f
+                if (clipVal >= 0.18f || key == "person") {
+                    candidateTags[key] = (candidateTags[key] ?: 0f).coerceAtLeast(obj.confidence * 0.5f + clipVal * 0.5f)
                 }
-            } else {
-                primaryKey = "unlabeled"
-                primaryScore = topEntry?.value ?: 0f
             }
         }
 
-        // R1: YOLO never writes primary_key by itself.
-        // A YOLO label may become primary ONLY if CLIP cosine for that same canonical key is >= 0.18 AND (ocrDocumentPrior == false).
-        if (primaryKey in OFFICIAL_COCO && (clipScores[primaryKey] ?: 0f) < 0.18f && primaryKey != "person") {
-            if (maxFashionScore >= 0.22f && !ocrDocumentPrior) {
-                primaryKey = maxFashionKey
-                primaryScore = maxFashionScore
-            } else {
-                primaryKey = "unlabeled"
-                primaryScore = 0f
-            }
-        }
-
-        // 7. Usefulness
+        // Usefulness
         val usefulness = mutableMapOf<String, Float>()
         val aspect = if (signals.height > 0) signals.width.toFloat() / signals.height else 1f
-        if (aspect in 0.4f..0.8f && !screenshotPrior && !ocrDocumentPrior && primaryKey != "meme" && primaryKey != "chat_screenshot") {
+        if (aspect in 0.4f..0.8f && mediaType == "photo") {
             usefulness["wallpaper"] = 0.85f
         }
         if (passesPeople && realFaceCount == 1 && hasStrongFace) {
             usefulness["profile_picture"] = 0.85f
         }
 
-        // 8. Tags: other keys >= 0.20 (max ~16)
-        val candidateTags = fusedScores.filter { it.key != primaryKey && it.value >= 0.20f }
-            .entries.sortedByDescending { it.value }
-            .take(16)
-            .associate { it.key to it.value }
-            .toMutableMap()
+        // ====================================================================
+        // STATIC ALBUMS (Strict 16 official albums)
+        // ====================================================================
 
-        if (screenshotPrior && !candidateTags.containsKey("screenshot") && primaryKey != "screenshot") {
-            candidateTags["screenshot"] = (clipScores["screenshot"] ?: 0.5f).coerceAtLeast(0.3f)
-        }
-
-        // 9. Static Albums: union of families.json[primary] and families.json[each tag]
         val staticAlbums = mutableSetOf<String>()
-        
-        assets.families[primaryKey]?.let { staticAlbums.addAll(it) }
-        candidateTags.keys.forEach { tag ->
-            assets.families[tag]?.let { staticAlbums.addAll(it) }
+        (listOf(primaryKey) + candidateTags.keys).forEach { key ->
+            assets.families[key]?.forEach { album ->
+                if (album in AlbumTaxonomy.ALL_ALBUMS) {
+                    staticAlbums.add(album)
+                }
+            }
         }
-        
+
         if (signals.isVideo) staticAlbums.add("videos")
         if (passesPeople) staticAlbums.add("people")
         if (passesPeople && realFaceCount == 1 && hasStrongFace && (aspect in 0.6f..1.4f)) staticAlbums.add("portraits")
-        if (screenshotPrior || isChat) staticAlbums.add("screenshots")
-        if (isChat) staticAlbums.add("chats")
-        if (isMeme) staticAlbums.add("memes")
-        if (ocrDocumentPrior) staticAlbums.add("documents")
+        if (mediaType == "screenshot" || mediaType == "chat_screenshot" || isExplicitScreenshotPath) staticAlbums.add("screenshots")
+        if (mediaType == "chat_screenshot") staticAlbums.add("chats")
+        if (mediaType == "meme") staticAlbums.add("memes")
+        if (mediaType in setOf("document", "receipt", "exam_paper", "bank_transfer")) staticAlbums.add("documents")
         if (usefulness.containsKey("wallpaper")) staticAlbums.add("wallpapers")
 
-        // Final Sanity Veto on Static Albums:
-        if (ocrDocumentPrior) {
+        // Final Sanity Vetoes on Static Albums
+        if (mediaType in setOf("document", "receipt", "exam_paper", "bank_transfer")) {
             staticAlbums.remove("vehicles")
             staticAlbums.remove("animals")
         }
-        if (!passesAnimal) {
+        if (!passesAnimal && mediaType == "photo" && bestAnimalCLIP < 0.26f) {
             staticAlbums.remove("animals")
         }
-        if (!passesPeople) {
+        if (!passesPeople && !hasStrongFace) {
             staticAlbums.remove("people")
             staticAlbums.remove("portraits")
         }
 
-        // Restrict static albums strictly to the official 17 albums
-        val filteredStaticAlbums = staticAlbums.filter { it in OFFICIAL_STATIC_ALBUMS }.toList()
+        val filteredStaticAlbums = staticAlbums.filter { it in AlbumTaxonomy.ALL_ALBUMS }.toList()
 
-        // Log decisions in debug
-        val topClip = clipScores.entries.sortedByDescending { it.value }.take(5).joinToString { "${it.key}:${"%.2f".format(it.value)}" }
-        Log.d(TAG, "Asset Indexing [${signals.uri?.lastPathSegment ?: signals.relativePath}]: primary=$primaryKey (score=${"%.2f".format(primaryScore)}) " +
-            "vetoDoc=$ocrDocumentPrior fashionVeto=$fashionVeto passesAnimal=$passesAnimal passesPeople=$passesPeople " +
-            "top5Clip=[$topClip] survivingYolo=${filteredObjects.map { "${it.label}(${"%.2f".format(it.confidence)})" }} " +
-            "albums=$filteredStaticAlbums")
+        // Logcat Contract (Section 5)
+        val top5Content = contentScores.entries.sortedByDescending { it.value }.take(5)
+            .joinToString { "${it.key}: ${"%.3f".format(it.value)}" }
+        val typeScoresStr = TYPE_KEYS.joinToString { "$it: ${"%.3f".format(clipScores[it] ?: 0f)}" }
+        val yoloLabelsStr = filteredObjects.joinToString { "${it.label}(${"%.2f".format(it.confidence)})" }
+
+        Log.i(
+            TAG,
+            "Asset [${signals.displayName.ifBlank { signals.relativePath }}] " +
+                    "type=$mediaType (isScreenshot=$isScreenshot, isChat=$isChat, isDoc=$isDocument, isMeme=$isMeme), " +
+                    "typeScores=[$typeScoresStr], " +
+                    "top5Content=[$top5Content], " +
+                    "yoloKept=[$yoloLabelsStr], " +
+                    "primaryKey=$primaryKey(score=${"%.3f".format(primaryScore)}), " +
+                    "tags=${candidateTags.keys.take(6)}"
+        )
 
         return FusedResult(
             primaryKey = primaryKey,
@@ -307,44 +313,47 @@ class MediaObjectIndexer @Inject constructor(
 
     companion object {
         private const val TAG = "MediaObjectIndexer"
-        
-        val OFFICIAL_STATIC_ALBUMS = setOf(
-            "people", "animals", "vehicles", "food", "nature", "travel", "documents", "screenshots",
-            "wallpapers", "memes", "videos", "portraits", "landscapes", "chats", "classroom",
-            "fashion", "other"
+
+        val BANNED_KEYS = setOf("other", "others", "unlabeled", "scene", "unknown")
+
+        val TYPE_KEYS = setOf(
+            "chat_screenshot", "screenshot", "meme", "document",
+            "exam_paper", "receipt", "bank_transfer"
         )
-        
+
         private val HIGH_BAR_COCO = setOf(
             "car", "truck", "bus", "bird", "horse", "sheep", "cow", "elephant", "bear", "zebra", "giraffe",
             "umbrella", "tie", "handbag", "suitcase", "kite"
         )
-        private val DOCUMENT_KEYWORDS = setOf(
-            "invoice", "receipt", "total", "tax", "vat", "iban", "swift", "account",
-            "transfer", "payment", "bank", "card", "exam", "test", "quiz", "score", "question", "answer", "page",
-            "form", "contract", "agreement", "homework", "student", "quittance", "beleg", "reçu", "bon",
-            "prüfung", "examen", "überweisung", "virement", "bankoverschrijving", "dokument", "document"
-        )
         private val CHAT_KEYWORDS = setOf(
-            "typing", "delivered", "read", "online", "yesterday", "today", "pm", "am", "message",
+            "typing", "delivered", "seen", "whatsapp", "telegram", "imessage", "online", "message",
             "chat", "unread", "vu", "en ligne", "écrit", "verstuurd", "gelesen", "tippt", "schreibt"
+        )
+        private val FINANCE_KEYWORDS = setOf(
+            "iban", "swift", "vat", "invoice", "subtotal", "rechnung", "facture", "überweisung", "virement"
+        )
+        private val BANK_KEYWORDS = setOf(
+            "iban", "swift", "transfer", "überweisung", "virement", "bankoverschrijving",
+            "account transfer", "wire transfer", "payment confirmed", "payment successful"
+        )
+        private val EXAM_KEYWORDS = setOf(
+            "exam", "quiz", "homework", "midterm", "final exam", "examination", "prüfung",
+            "examen", "devoir", "klausur"
+        )
+        private val RECEIPT_KEYWORDS = setOf(
+            "receipt", "subtotal", "vat", "beleg", "quittung", "reçu", "bon de caisse",
+            "tax invoice", "kassenzettel"
+        )
+        private val STRICT_DOC_KEYWORDS = setOf(
+            "contract", "invoice", "agreement", "vertrag", "rechnung", "facture", "form 1040",
+            "certificate", "statute", "affidavit", "terms and conditions", "privacy policy"
         )
         private val VEHICLES = setOf("car", "truck", "bus", "motorcycle", "bicycle", "train", "boat", "airplane", "vehicle")
         private val ANIMALS = setOf("bird", "cat", "dog", "horse", "sheep", "cow", "elephant", "bear", "zebra", "giraffe", "animal")
-        private val DOC_VETO_KEYS = setOf("umbrella", "tie", "handbag", "suitcase", "kite", "sports ball", "frisbee")
         private val FASHION_VETO_TARGETS = setOf("umbrella", "tie", "handbag", "bird")
         private val FASHION_KEYS = listOf("shirt", "tshirt", "outfit", "dress", "jacket", "jeans", "fashion")
         private val SCREEN_LABELS = setOf("tv", "laptop", "cell phone")
-        private val OFFICIAL_COCO = setOf(
-            "person", "bicycle", "car", "motorcycle", "airplane", "bus", "train", "truck", "boat",
-            "traffic light", "fire hydrant", "stop sign", "parking meter", "bench", "bird", "cat",
-            "dog", "horse", "sheep", "cow", "elephant", "bear", "zebra", "giraffe", "backpack",
-            "umbrella", "handbag", "tie", "suitcase", "frisbee", "skis", "snowboard", "sports ball",
-            "kite", "baseball bat", "baseball glove", "skateboard", "surfboard", "tennis racket",
-            "bottle", "wine glass", "cup", "fork", "knife", "spoon", "bowl", "banana", "apple",
-            "sandwich", "orange", "broccoli", "carrot", "hot dog", "pizza", "donut", "cake", "chair",
-            "couch", "potted plant", "bed", "dining table", "toilet", "tv", "laptop", "mouse",
-            "remote", "keyboard", "cell phone", "microwave", "oven", "toaster", "sink", "refrigerator",
-            "book", "clock", "vase", "scissors", "teddy bear", "hair drier", "toothbrush"
-        )
+        val OFFICIAL_COCO = YoloObjectDetector.COCO.toSet()
     }
 }
+

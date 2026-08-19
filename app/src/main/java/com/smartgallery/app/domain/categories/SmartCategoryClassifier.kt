@@ -4,6 +4,7 @@ import com.smartgallery.app.core.database.MediaMappers
 import com.smartgallery.app.core.database.dao.CategorySignal
 import com.smartgallery.app.core.model.CategoryBucket
 import com.smartgallery.app.core.model.CategoryKind
+import java.util.Locale
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -29,8 +30,7 @@ class SmartCategoryClassifier @Inject constructor(
             "landscapes" to "category_landscapes",
             "chats" to "category_chats",
             "classroom" to "category_classroom",
-            "fashion" to "category_fashion",
-            "other" to "category_other"
+            "fashion" to "category_fashion"
         )
         
         val out = ArrayList<CategoryBucket>()
@@ -54,12 +54,17 @@ class SmartCategoryClassifier @Inject constructor(
     }
 
     fun keys(signals: List<CategorySignal>): List<CategoryBucket> {
-        val grouped = signals.filter { it.primaryKey != null && it.primaryKey != "unlabeled" }
+        val grouped = signals.filter {
+            !it.primaryKey.isNullOrBlank() &&
+            it.primaryKey !in MediaObjectIndexer.BANNED_KEYS &&
+            (it.primaryScore == null || it.primaryScore >= 0.22f)
+        }
             .groupBy { it.primaryKey!! }
+            .filter { it.value.isNotEmpty() }
             .toList()
             .sortedByDescending { it.second.size }
 
-        val lang = java.util.Locale.getDefault().language
+        val lang = Locale.getDefault().language
         
         return grouped.map { (key, items) ->
             val localized = assets.keyLabels[key]?.get(lang) ?: 

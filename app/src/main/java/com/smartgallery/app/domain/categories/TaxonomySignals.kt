@@ -23,18 +23,12 @@ data class TaxonomySignals(
 ) {
     val hasCameraExif: Boolean get() = cameraMake != null || cameraModel != null || iso != null || aperture != null
 
-    val screenshotPrior: Boolean by lazy {
-        val pathLower = relativePath.lowercase()
-        val isScreenshotPath = pathLower.contains("screenshot") || 
-                pathLower.contains("screen_shot") || 
-                pathLower.contains("screen-shot") ||
-                pathLower.contains("img_screen") ||
-                pathLower.contains("telegram") ||
-                pathLower.contains("whatsapp") ||
-                pathLower.contains("signal")
-        
-        val isCameraNull = !hasCameraExif
-        
-        isScreenshotPath || isCameraNull
+    val isExplicitScreenshotPath: Boolean by lazy {
+        val target = "$relativePath $displayName".lowercase()
+        target.contains("screenshot") ||
+                target.contains("screen shot") ||
+                target.contains("screen_shot") ||
+                target.contains("screen-recording") ||
+                target.contains("screenrecord")
     }
 }

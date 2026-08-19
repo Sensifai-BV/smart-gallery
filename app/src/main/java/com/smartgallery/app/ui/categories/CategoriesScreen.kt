@@ -282,7 +282,6 @@ private fun localizedBucketTitle(bucket: CategoryBucket): String {
         "architecture" -> stringResource(R.string.category_architecture)
         "receipts" -> stringResource(R.string.category_receipts)
         "people" -> stringResource(R.string.category_people)
-        "other" -> stringResource(R.string.category_other)
         "places" -> stringResource(R.string.categories_places)
         else -> bucket.key.replaceFirstChar { it.uppercase() }
     }

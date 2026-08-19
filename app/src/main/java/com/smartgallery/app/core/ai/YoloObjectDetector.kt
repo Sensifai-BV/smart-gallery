@@ -30,16 +30,22 @@ class YoloObjectDetector @Inject constructor(
     }
 
     private fun runOnnx(session: OrtSession, bitmap: Bitmap): List<DetectedObject> {
-        val letter = preprocessor.letterbox(bitmap, INPUT, INPUT)
+        val inputName = loader.firstInputName(session)
+        val tensorInfo = session.inputInfo[inputName]?.info as? ai.onnxruntime.TensorInfo
+        val graphShape = tensorInfo?.shape
+        val targetH = if (graphShape != null && graphShape.size >= 4 && graphShape[2] > 0) graphShape[2].toInt() else INPUT
+        val targetW = if (graphShape != null && graphShape.size >= 4 && graphShape[3] > 0) graphShape[3].toInt() else INPUT
+
+        val letter = preprocessor.letterbox(bitmap, targetW, targetH)
         val buffer = preprocessor.toNchwFloatBuffer(
             bitmap = letter.bitmap,
             mean = ImagePreprocessor.ZERO_MEAN,
             std = ImagePreprocessor.UNIT_STD
         )
-        val shape = longArrayOf(1, 3, INPUT.toLong(), INPUT.toLong())
+        val shape = longArrayOf(1, 3, targetH.toLong(), targetW.toLong())
         val detections = ArrayList<DetectedObject>()
         OnnxTensor.createTensor(loader.environment, buffer, shape).use { tensor ->
-            val inputs = mapOf(loader.firstInputName(session) to tensor)
+            val inputs = mapOf(inputName to tensor)
             session.run(inputs).use { result ->
                 val value = result.get(0).value
                 parseYoloOutput(value, letter, bitmap.width, bitmap.height, detections)

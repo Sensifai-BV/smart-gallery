@@ -45,20 +45,22 @@ open class PhraseBank {
     suspend fun initialize() = withContext(Dispatchers.Default) {
         val ctx = context ?: return@withContext
         val embEngine = embedder ?: return@withContext
-        val cacheFile = File(ctx.filesDir, "taxonomy/object_prototypes.bin")
+        val cacheFile = File(ctx.filesDir, "object_prototypes.bin")
         val jsonAsset = "taxonomy/object_phrases.json"
         
         try {
             val assetBytes = ctx.assets.open(jsonAsset).use { it.readBytes() }
-            val currentHash = computeHash(assetBytes)
+            val currentHash = computeHash(assetBytes) xor (0x4F50454E434C4950L xor PROTO_CACHE_VERSION.toLong())
             val jsonMap: Map<String, List<String>> = json.decodeFromString(assetBytes.decodeToString())
             
             if (cacheFile.exists()) {
                 val cached = loadFromCache(cacheFile, currentHash)
                 if (cached != null && cached.keys == jsonMap.keys) {
                     prototypes = cached
-                    Log.d(TAG, "Loaded ${prototypes.size} averaged phrase prototypes from cache.")
+                    Log.d(TAG, "Loaded ${prototypes.size} averaged phrase prototypes from cache (v$PROTO_CACHE_VERSION).")
                     return@withContext
+                } else {
+                    cacheFile.delete()
                 }
             }
             
@@ -144,5 +146,6 @@ open class PhraseBank {
 
     companion object {
         private const val TAG = "PhraseBank"
+        const val PROTO_CACHE_VERSION = 2
     }
 }
