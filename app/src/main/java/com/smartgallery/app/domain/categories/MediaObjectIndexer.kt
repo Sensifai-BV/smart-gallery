@@ -62,47 +62,45 @@ class MediaObjectIndexer @Inject constructor(
         // STAGE A — MEDIA TYPE (First match wins in strict order)
         // ====================================================================
 
-        // A1: Chat Screenshot
-        val isChat = (isExplicitScreenshotPath || screenshotClip >= 0.30f || chatClip >= 0.28f) &&
+        // A1: Chat Screenshot (Requires real chat OCR + screenshot CLIP >= 0.28 or explicit path)
+        val isChat = (chatClip >= 0.28f || (isExplicitScreenshotPath && screenshotClip >= 0.25f)) &&
                 isChatOcr && !hasFinanceDocKeywords
 
-        // A3: Meme
+        // A3: Meme (Real meme CLIP >= 0.28 + overlay text)
         val isMeme = !isChat && memeClip >= 0.28f &&
                 ocrLower.length in 5..200 && !hasFinanceDocKeywords
 
-        // A4: Bank Transfer
+        // A4: Bank Transfer (IBAN / SWIFT + numbers, or bank CLIP >= 0.32)
         val isBankTransfer = !isChat && !isMeme && (
                 (BANK_KEYWORDS.any { ocrLower.contains(it) } && numericTokens >= 2) ||
                 bankClip >= 0.32f
         )
 
-        // A5: Exam Paper
+        // A5: Exam Paper (Exam keywords + numbers/?, or exam CLIP >= 0.32)
         val isExamPaper = !isChat && !isMeme && !isBankTransfer && (
                 (EXAM_KEYWORDS.any { ocrLower.contains(it) } && (ocrLower.contains("?") || numericTokens >= 2)) ||
                 examClip >= 0.32f
         )
 
-        // A6: Receipt
+        // A6: Receipt (Receipt keywords + numbers, or receipt CLIP >= 0.32)
         val isReceipt = !isChat && !isMeme && !isBankTransfer && !isExamPaper && (
                 (RECEIPT_KEYWORDS.any { ocrLower.contains(it) } && numericTokens >= 2) ||
                 receiptClip >= 0.32f
         )
 
-        // A7: Document (Strict keywords + structured text, never OCR length alone)
+        // A7: Document (Strict keywords + structured text >= 50, or doc CLIP >= 0.32)
         val isDocument = !isChat && !isMeme && !isBankTransfer && !isExamPaper && !isReceipt && (
                 (STRICT_DOC_KEYWORDS.any { ocrLower.contains(it) } && signals.ocrText.length >= 50) ||
                 docClip >= 0.32f
         )
 
-        // A2: Screenshot (Generic UI capture when not a specific document or chat)
+        // A2: Screenshot type ONLY if strong screenshot CLIP >= 0.32 AND no content CLIP >= 0.22
         val isScreenshot = if (isChat || isBankTransfer || isExamPaper || isReceipt || isDocument || isMeme) {
             false
-        } else if (isExplicitScreenshotPath) {
-            true
-        } else if (signals.hasCameraExif || bestContentScore >= 0.28f) {
+        } else if (signals.hasCameraExif || bestContentScore >= 0.22f) {
             false
         } else {
-            screenshotClip >= 0.32f && bestContentScore < 0.24f
+            screenshotClip >= 0.32f && bestContentScore < 0.20f
         }
 
         val mediaType = when {
@@ -181,28 +179,32 @@ class MediaObjectIndexer @Inject constructor(
         var primaryScore: Float
 
         if (mediaType == "photo") {
-            primaryKey = bestSurvivingKey
-            primaryScore = bestSurvivingScore
+            // DO NOT ARGMAX NOISE: if best content score < 0.20, refuse primary key!
+            if (bestSurvivingScore < 0.20f) {
+                primaryKey = ""
+                primaryScore = bestSurvivingScore
+            } else {
+                primaryKey = bestSurvivingKey
+                primaryScore = bestSurvivingScore
+            }
         } else {
-            // Non-photo media types (e.g. screenshot, chat_screenshot, meme, doc, exam, receipt, bank)
-            // Screenshot of a dog rule: if type in {screenshot, chat_screenshot} AND bestContent >= 0.28
-            // AND bestContent >= screenshotCLIP + 0.04 -> primary = content, tag = type
+            // Specific non-photo media type (bank_transfer, exam_paper, receipt, document, meme, chat, screenshot)
             val typeClip = clipScores[mediaType] ?: 0f
             if ((mediaType == "screenshot" || mediaType == "chat_screenshot") &&
-                bestSurvivingScore >= 0.28f &&
+                bestSurvivingScore >= 0.22f &&
                 bestSurvivingScore >= typeClip + 0.04f) {
                 primaryKey = bestSurvivingKey
                 primaryScore = bestSurvivingScore
             } else {
                 primaryKey = mediaType
-                primaryScore = (clipScores[mediaType] ?: 0.5f).coerceAtLeast(0.35f)
+                primaryScore = typeClip
             }
         }
 
         // Final safety: never return banned keys
-        if (primaryKey in BANNED_KEYS || primaryKey.isBlank()) {
-            primaryKey = bestContentKey.takeIf { it !in BANNED_KEYS } ?: "photo"
-            primaryScore = bestContentScore
+        if (primaryKey in BANNED_KEYS) {
+            primaryKey = ""
+            primaryScore = 0f
         }
 
         // ====================================================================
@@ -211,15 +213,15 @@ class MediaObjectIndexer @Inject constructor(
 
         val candidateTags = mutableMapOf<String, Float>()
 
-        // If media type is non-photo, record it as a tag
-        if (mediaType != "photo") {
-            candidateTags[mediaType] = (clipScores[mediaType] ?: 0.9f).coerceAtLeast(0.4f)
-        }
-        if (isExplicitScreenshotPath || screenshotClip >= 0.25f) {
+        // Path screenshot or strong screenshot CLIP adds tag "screenshot"
+        if (isExplicitScreenshotPath || screenshotClip >= 0.25f || mediaType == "screenshot" || mediaType == "chat_screenshot") {
             candidateTags["screenshot"] = screenshotClip.coerceAtLeast(0.5f)
         }
+        if (mediaType != "photo" && mediaType != "screenshot") {
+            candidateTags[mediaType] = (clipScores[mediaType] ?: 0.5f).coerceAtLeast(0.35f)
+        }
 
-        // Content tags with CLIP >= 0.24
+        // Content tags with CLIP >= 0.24 (only if primaryKey is non-empty or real signal exists)
         clipScores.forEach { (key, score) ->
             if (key != primaryKey && key !in BANNED_KEYS && key !in TYPE_KEYS && score >= 0.24f) {
                 candidateTags[key] = score
@@ -240,7 +242,7 @@ class MediaObjectIndexer @Inject constructor(
         // Usefulness
         val usefulness = mutableMapOf<String, Float>()
         val aspect = if (signals.height > 0) signals.width.toFloat() / signals.height else 1f
-        if (aspect in 0.4f..0.8f && mediaType == "photo") {
+        if (aspect in 0.4f..0.8f && mediaType == "photo" && primaryKey.isNotEmpty() && primaryScore >= 0.22f) {
             usefulness["wallpaper"] = 0.85f
         }
         if (passesPeople && realFaceCount == 1 && hasStrongFace) {
@@ -249,11 +251,12 @@ class MediaObjectIndexer @Inject constructor(
 
         // ====================================================================
         // STATIC ALBUMS (Strict 16 official albums)
+        // Hard rule: DO NOT add to family album unless primary_score >= 0.22 OR type CLIP >= 0.28
         // ====================================================================
 
         val staticAlbums = mutableSetOf<String>()
-        (listOf(primaryKey) + candidateTags.keys).forEach { key ->
-            assets.families[key]?.forEach { album ->
+        if (primaryKey.isNotEmpty() && (primaryScore >= 0.22f || (clipScores[mediaType] ?: 0f) >= 0.28f)) {
+            assets.families[primaryKey]?.forEach { album ->
                 if (album in AlbumTaxonomy.ALL_ALBUMS) {
                     staticAlbums.add(album)
                 }
@@ -261,12 +264,16 @@ class MediaObjectIndexer @Inject constructor(
         }
 
         if (signals.isVideo) staticAlbums.add("videos")
-        if (passesPeople) staticAlbums.add("people")
+        if (passesPeople && hasStrongFace) staticAlbums.add("people")
         if (passesPeople && realFaceCount == 1 && hasStrongFace && (aspect in 0.6f..1.4f)) staticAlbums.add("portraits")
-        if (mediaType == "screenshot" || mediaType == "chat_screenshot" || isExplicitScreenshotPath) staticAlbums.add("screenshots")
+        if (mediaType == "screenshot" || mediaType == "chat_screenshot" || (isExplicitScreenshotPath && primaryKey.isEmpty())) {
+            staticAlbums.add("screenshots")
+        }
         if (mediaType == "chat_screenshot") staticAlbums.add("chats")
-        if (mediaType == "meme") staticAlbums.add("memes")
-        if (mediaType in setOf("document", "receipt", "exam_paper", "bank_transfer")) staticAlbums.add("documents")
+        if (mediaType == "meme" && primaryScore >= 0.28f) staticAlbums.add("memes")
+        if (mediaType in setOf("document", "receipt", "exam_paper", "bank_transfer") && primaryScore >= 0.28f) {
+            staticAlbums.add("documents")
+        }
         if (usefulness.containsKey("wallpaper")) staticAlbums.add("wallpapers")
 
         // Final Sanity Vetoes on Static Albums

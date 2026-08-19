@@ -57,34 +57,61 @@ open class PhraseBank {
                 val cached = loadFromCache(cacheFile, currentHash)
                 if (cached != null && cached.keys == jsonMap.keys) {
                     prototypes = cached
-                    Log.d(TAG, "Loaded ${prototypes.size} averaged phrase prototypes from cache (v$PROTO_CACHE_VERSION).")
+                    Log.d(TAG, "Loaded ${prototypes.size} phrase prototypes from cache (v$PROTO_CACHE_VERSION).")
+                    runAlignmentProbe(embEngine)
                     return@withContext
                 } else {
                     cacheFile.delete()
                 }
             }
             
-            Log.d(TAG, "Embedding ${jsonMap.size} phrase prototypes with MobileCLIP...")
+            Log.d(TAG, "Embedding ${jsonMap.size} canonical phrase prototypes with MobileCLIP...")
             var count = 0
             val computed = mutableMapOf<String, FloatArray>()
-            jsonMap.forEach { (key, phrases) ->
-                val mean = FloatArray(VectorMath.EMBEDDING_DIM)
-                phrases.forEach { phrase ->
-                    val emb = embEngine.embedText(phrase)
-                    for (i in 0 until VectorMath.EMBEDDING_DIM) {
-                        mean[i] += emb[i]
-                    }
+            jsonMap.forEach { (key, _) ->
+                val cleanKey = key.replace("_", " ")
+                val canonicalPrompt = when (key) {
+                    "chat_screenshot" -> "a screenshot of a chat message"
+                    "screenshot" -> "a screenshot of a mobile phone screen"
+                    "exam_paper" -> "a photo of an exam paper"
+                    "bank_transfer" -> "a bank transfer receipt"
+                    "id_card" -> "a photo of an identity card"
+                    "selfie" -> "a selfie photo of a person"
+                    "portrait" -> "a portrait photo of a person"
+                    "meme" -> "a funny internet meme image"
+                    else -> "a photo of a $cleanKey"
                 }
-                VectorMath.l2NormalizeInPlace(mean)
-                computed[key] = mean
+                val emb = embEngine.embedText(canonicalPrompt)
+                computed[key] = emb
                 count++
-                if (count % 20 == 0) Log.d(TAG, "Embedded $count/${jsonMap.size} concepts...")
+                if (count % 25 == 0) Log.d(TAG, "Embedded $count/${jsonMap.size} concepts...")
             }
             prototypes = computed
             saveToCache(cacheFile, currentHash, prototypes)
             Log.d(TAG, "PhraseBank initialization complete (${prototypes.size} concepts).")
+            runAlignmentProbe(embEngine)
         } catch (e: Exception) {
             Log.e(TAG, "Failed to initialize PhraseBank", e)
+        }
+    }
+
+    private fun runAlignmentProbe(embEngine: MobileClipEmbedder) {
+        try {
+            val textCat = embEngine.embedText("a photo of a cat")
+            val textCake = embEngine.embedText("a photo of a cake")
+            val textDog = embEngine.embedText("a photo of a dog")
+            val normCat = VectorMath.norm(textCat)
+            val normCake = VectorMath.norm(textCake)
+            val cosCatCake = VectorMath.cosineSimilarity(textCat, textCake)
+            val cosCatDog = VectorMath.cosineSimilarity(textCat, textDog)
+            val protoCatCos = prototypes["cat"]?.let { VectorMath.cosineSimilarity(textCat, it) } ?: 0f
+
+            Log.i(TAG, "CLIP Alignment Probe: ||textCat||=$normCat, ||textCake||=$normCake, " +
+                    "cos(textCat, textCake)=$cosCatCake, cos(textCat, textDog)=$cosCatDog, " +
+                    "cos(textCat, proto[cat])=$protoCatCos, " +
+                    "first8 dims cat=[${textCat.take(8).joinToString { "%.3f".format(it) }}]")
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed alignment probe", e)
         }
     }
 

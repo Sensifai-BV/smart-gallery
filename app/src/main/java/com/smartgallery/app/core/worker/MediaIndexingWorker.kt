@@ -119,6 +119,8 @@ class MediaIndexingWorker @AssistedInject constructor(
     }
 
     private suspend fun processPending() {
+        var processedCount = 0
+        var lastProgressTime = System.currentTimeMillis()
         while (true) {
             val resources = thermal.current()
             if (resources.shouldPause) {
@@ -135,13 +137,19 @@ class MediaIndexingWorker @AssistedInject constructor(
             if (pending.isEmpty()) break
             
             processOne(pending.first().id)
+            processedCount++
             
-            persistProgress(isRunning = true)
+            val now = System.currentTimeMillis()
+            if (processedCount % 10 == 0 || (now - lastProgressTime) >= 1000L) {
+                persistProgress(isRunning = true, force = true)
+                lastProgressTime = now
+            }
             val indexed = dao.countByStatus(ProcessingStatus.INDEXED)
             if (indexed >= IndexingProgress.UNLOCK_THRESHOLD) {
                 markUnlocked()
             }
         }
+        persistProgress(isRunning = false, force = true)
         markUnlocked()
     }
 

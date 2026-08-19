@@ -34,6 +34,9 @@ class MediaObjectIndexerTest {
     private val vectorDress = makeUnitVector(15)
     private val vectorBeach = makeUnitVector(16)
     private val vectorForest = makeUnitVector(17)
+    private val vectorCat = makeUnitVector(18)
+    private val vectorCake = makeUnitVector(19)
+    private val vectorContract = makeUnitVector(20)
 
     private fun makeUnitVector(index: Int): FloatArray {
         val arr = FloatArray(512)
@@ -50,7 +53,9 @@ class MediaObjectIndexerTest {
                 "bird" to listOf("animals"),
                 "car" to listOf("vehicles"),
                 "truck" to listOf("vehicles"),
+                "cake" to listOf("food"),
                 "document" to listOf("documents"),
+                "contract" to listOf("documents"),
                 "receipt" to listOf("documents"),
                 "exam_paper" to listOf("documents"),
                 "bank_transfer" to listOf("documents", "screenshots"),
@@ -77,6 +82,7 @@ class MediaObjectIndexerTest {
         testPhraseBank = PhraseBank(
             mapOf(
                 "document" to vectorDocument,
+                "contract" to vectorContract,
                 "exam_paper" to vectorExam,
                 "receipt" to vectorReceipt,
                 "bank_transfer" to vectorBank,
@@ -90,6 +96,8 @@ class MediaObjectIndexerTest {
                 "dress" to vectorDress,
                 "person" to vectorPerson,
                 "dog" to vectorDog,
+                "cat" to vectorCat,
+                "cake" to vectorCake,
                 "meme" to vectorMeme,
                 "chat_screenshot" to vectorChat,
                 "beach" to vectorBeach,
@@ -350,7 +358,8 @@ class MediaObjectIndexerTest {
         assertEquals("dog", result.primaryKey)
         assertTrue(result.tags.containsKey("screenshot"))
         assertTrue(result.staticAlbums.contains("animals"))
-        assertTrue(result.staticAlbums.contains("screenshots"))
+        // Per Section 4: albums += screenshots ONLY if no content CLIP >= 0.22
+        assertFalse(result.staticAlbums.contains("screenshots"))
     }
 
     @Test
@@ -468,6 +477,105 @@ class MediaObjectIndexerTest {
 
         assertEquals("forest", result.primaryKey)
         assertTrue(result.staticAlbums.contains("nature"))
+        assertFalse(result.staticAlbums.contains("screenshots"))
+    }
+
+    @Test
+    fun testAllClipScoresBelow20_PrimaryEmpty_AlbumsEmpty_NotContractOrCake() {
+        // Noise embedding with 0.10 similarity to cake, contract, etc.
+        val noiseEmbedding = FloatArray(512) { 0.005f } // cosine similarity with any unit vector ≈ 0.11
+
+        val signals = TaxonomySignals(
+            relativePath = "DCIM/Camera/noise.jpg",
+            displayName = "noise.jpg",
+            mime = "image/jpeg",
+            kind = "IMAGE",
+            cameraMake = "Google",
+            cameraModel = "Pixel 8",
+            embedding = noiseEmbedding,
+            ocrText = "",
+            yoloLabels = emptyList(),
+            faceCount = 0,
+            isVideo = false
+        )
+
+        val result = indexer.index(signals, emptyList())
+
+        // Must refuse primary key when best < 0.20
+        assertEquals("", result.primaryKey)
+        assertTrue(result.staticAlbums.isEmpty())
+        assertFalse(result.staticAlbums.contains("food"))
+        assertFalse(result.staticAlbums.contains("documents"))
+    }
+
+    @Test
+    fun testCatImageEmbedding_HighCatPrototype_PrimaryCatNotCake() {
+        val signals = TaxonomySignals(
+            relativePath = "DCIM/Camera/cat.jpg",
+            displayName = "cat.jpg",
+            mime = "image/jpeg",
+            kind = "IMAGE",
+            cameraMake = "Google",
+            cameraModel = "Pixel 8",
+            embedding = vectorCat,
+            ocrText = "",
+            yoloLabels = listOf("cat"),
+            faceCount = 0,
+            isVideo = false
+        )
+        val rawObjects = listOf(
+            DetectedObject(label = "cat", confidence = 0.90f, left = 0.1f, top = 0.1f, right = 0.8f, bottom = 0.8f)
+        )
+
+        val result = indexer.index(signals, rawObjects)
+
+        assertEquals("cat", result.primaryKey)
+        assertTrue(result.staticAlbums.contains("animals"))
+        assertFalse(result.staticAlbums.contains("food"))
+        assertFalse(result.staticAlbums.contains("documents"))
+    }
+
+    @Test
+    fun testScreenshotsFolder_CatClip30_PrimaryCatTagScreenshot() {
+        val signals = TaxonomySignals(
+            relativePath = "Pictures/Screenshots/cat_meme.jpg",
+            displayName = "cat_meme.jpg",
+            mime = "image/jpeg",
+            kind = "IMAGE",
+            embedding = vectorCat,
+            ocrText = "",
+            yoloLabels = emptyList(),
+            faceCount = 0,
+            isVideo = false
+        )
+
+        val result = indexer.index(signals, emptyList())
+
+        // Screenshot of a cat with strong cat CLIP -> primary cat, tag screenshot
+        assertEquals("cat", result.primaryKey)
+        assertTrue(result.tags.containsKey("screenshot"))
+        assertTrue(result.staticAlbums.contains("animals"))
+    }
+
+    @Test
+    fun testFolderWhatsAppImages_NotTypeScreenshot() {
+        val signals = TaxonomySignals(
+            relativePath = "Android/media/com.whatsapp/WhatsApp/Media/WhatsApp Images/photo.jpg",
+            displayName = "photo.jpg",
+            mime = "image/jpeg",
+            kind = "IMAGE",
+            embedding = vectorCat,
+            ocrText = "",
+            yoloLabels = emptyList(),
+            faceCount = 0,
+            isVideo = false
+        )
+
+        val result = indexer.index(signals, emptyList())
+
+        // WhatsApp Images folder is NOT screenshot
+        assertEquals("cat", result.primaryKey)
+        assertFalse(result.tags.containsKey("screenshot"))
         assertFalse(result.staticAlbums.contains("screenshots"))
     }
 

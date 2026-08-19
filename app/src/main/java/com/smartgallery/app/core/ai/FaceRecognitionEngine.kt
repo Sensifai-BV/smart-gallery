@@ -69,65 +69,130 @@ class FaceRecognitionEngine @Inject constructor(
     }
 
     private fun detectOnnx(session: OrtSession, bitmap: Bitmap): List<DetectedFace> {
-        val letter = preprocessor.letterbox(bitmap, DETECT_SIZE, DETECT_SIZE)
+        val inputName = loader.firstInputName(session)
+        val tensorInfo = session.inputInfo[inputName]?.info as? ai.onnxruntime.TensorInfo
+        val graphShape = tensorInfo?.shape
+        val targetH = if (graphShape != null && graphShape.size >= 4 && graphShape[2] > 0) graphShape[2].toInt() else 640
+        val targetW = if (graphShape != null && graphShape.size >= 4 && graphShape[3] > 0) graphShape[3].toInt() else 640
+
+        val letter = preprocessor.letterbox(bitmap, targetW, targetH)
         val buffer = preprocessor.toNchwFloatBuffer(
             bitmap = letter.bitmap,
             mean = floatArrayOf(127.5f / 255f, 127.5f / 255f, 127.5f / 255f),
             std = floatArrayOf(128f / 255f, 128f / 255f, 128f / 255f)
         )
-        val shape = longArrayOf(1, 3, DETECT_SIZE.toLong(), DETECT_SIZE.toLong())
+        val shape = longArrayOf(1, 3, targetH.toLong(), targetW.toLong())
         val faces = ArrayList<DetectedFace>()
         OnnxTensor.createTensor(loader.environment, buffer, shape).use { tensor ->
-            val inputs = mapOf(loader.firstInputName(session) to tensor)
+            val inputs = mapOf(inputName to tensor)
             session.run(inputs).use { result ->
-                for (i in 0 until result.size()) {
-                    val value = result.get(i).value
-                    if (value is Array<*>) {
-                        parseScrfd(value, letter, bitmap.width, bitmap.height, faces)
-                    }
-                }
+                parseScrfdOutputs(result, letter, bitmap.width, bitmap.height, targetW, targetH, faces)
             }
         }
         if (letter.bitmap !== bitmap) letter.bitmap.recycle()
-        return faces.distinctBy { Triple((it.left * 20).toInt(), (it.top * 20).toInt(), (it.right * 20).toInt()) }
+        return nmsFaces(faces, 0.45f)
     }
 
-    private fun parseScrfd(
-        value: Array<*>,
+    private fun parseScrfdOutputs(
+        result: OrtSession.Result,
         letter: ImagePreprocessor.Letterboxed,
         srcW: Int,
         srcH: Int,
+        netW: Int,
+        netH: Int,
         out: MutableList<DetectedFace>
     ) {
-        val rows: Array<FloatArray> = when (val first = value.firstOrNull()) {
-            is FloatArray -> Array(value.size) { value[it] as FloatArray }
-            is Array<*> -> {
-                if (first.isNotEmpty() && first[0] is FloatArray) {
-                    @Suppress("UNCHECKED_CAST")
-                    value[0] as Array<FloatArray>
-                } else emptyArray()
+        val strides = intArrayOf(8, 16, 32)
+        val outputs = ArrayList<Array<FloatArray>>()
+
+        for (i in 0 until result.size()) {
+            val value = result.get(i).value
+            val rows: Array<FloatArray> = when (value) {
+                is Array<*> -> {
+                    if (value.isNotEmpty() && value[0] is FloatArray) {
+                        @Suppress("UNCHECKED_CAST")
+                        value as Array<FloatArray>
+                    } else emptyArray()
+                }
+                is FloatArray -> arrayOf(value)
+                else -> emptyArray()
             }
-            else -> emptyArray()
+            if (rows.isNotEmpty()) outputs.add(rows)
         }
-        for (row in rows) {
-            if (row.size < 5) continue
-            val score = row[4]
-            if (score < 0.4f) continue
-            val left = ((row[0] - letter.padX) / letter.scale) / srcW
-            val top = ((row[1] - letter.padY) / letter.scale) / srcH
-            val right = ((row[2] - letter.padX) / letter.scale) / srcW
-            val bottom = ((row[3] - letter.padY) / letter.scale) / srcH
-            if (right - left < 0.04f || bottom - top < 0.04f) continue
-            out += DetectedFace(
-                clusterId = null,
-                displayName = null,
-                confidence = score,
-                left = left.coerceIn(0f, 1f),
-                top = top.coerceIn(0f, 1f),
-                right = right.coerceIn(0f, 1f),
-                bottom = bottom.coerceIn(0f, 1f)
-            )
+
+        for (s in strides) {
+            val featW = netW / s
+            val featH = netH / s
+            val count = featW * featH * 2
+
+            val scoreArray = outputs.find { it.size == count && it.firstOrNull()?.size == 1 } ?: continue
+            val bboxArray = outputs.find { it.size == count && it.firstOrNull()?.size == 4 } ?: continue
+
+            for (i in 0 until count) {
+                val score = scoreArray[i][0]
+                if (score < 0.50f) continue
+
+                val gridIdx = i / 2
+                val gx = gridIdx % featW
+                val gy = gridIdx / featW
+                val cx = gx * s
+                val cy = gy * s
+
+                val dx1 = bboxArray[i][0] * s
+                val dy1 = bboxArray[i][1] * s
+                val dx2 = bboxArray[i][2] * s
+                val dy2 = bboxArray[i][3] * s
+
+                val x1 = cx - dx1
+                val y1 = cy - dy1
+                val x2 = cx + dx2
+                val y2 = cy + dy2
+
+                val left = (((x1 - letter.padX) / letter.scale) / srcW).coerceIn(0f, 1f)
+                val top = (((y1 - letter.padY) / letter.scale) / srcH).coerceIn(0f, 1f)
+                val right = (((x2 - letter.padX) / letter.scale) / srcW).coerceIn(0f, 1f)
+                val bottom = (((y2 - letter.padY) / letter.scale) / srcH).coerceIn(0f, 1f)
+
+                if (right - left < 0.02f || bottom - top < 0.02f) continue
+
+                out += DetectedFace(
+                    clusterId = null,
+                    displayName = null,
+                    confidence = score,
+                    left = left,
+                    top = top,
+                    right = right,
+                    bottom = bottom
+                )
+            }
         }
+    }
+
+    private fun nmsFaces(faces: List<DetectedFace>, iouThreshold: Float): List<DetectedFace> {
+        val sorted = faces.sortedByDescending { it.confidence }
+        val selected = ArrayList<DetectedFace>()
+        for (candidate in sorted) {
+            var suppress = false
+            for (chosen in selected) {
+                val interLeft = maxOf(candidate.left, chosen.left)
+                val interTop = maxOf(candidate.top, chosen.top)
+                val interRight = minOf(candidate.right, chosen.right)
+                val interBottom = minOf(candidate.bottom, chosen.bottom)
+                val interArea = maxOf(0f, interRight - interLeft) * maxOf(0f, interBottom - interTop)
+                val area1 = (candidate.right - candidate.left) * (candidate.bottom - candidate.top)
+                val area2 = (chosen.right - chosen.left) * (chosen.bottom - chosen.top)
+                val unionArea = area1 + area2 - interArea
+                val iou = if (unionArea > 0f) interArea / unionArea else 0f
+                if (iou > iouThreshold) {
+                    suppress = true
+                    break
+                }
+            }
+            if (!suppress) {
+                selected.add(candidate)
+            }
+        }
+        return selected
     }
 
     private fun cropFace(bitmap: Bitmap, face: DetectedFace): Bitmap? {

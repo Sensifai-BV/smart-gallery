@@ -7,6 +7,14 @@ import kotlin.math.sqrt
 object VectorMath {
     const val EMBEDDING_DIM = 512
 
+    fun norm(input: FloatArray): Float {
+        var sumSquares = 0.0
+        for (value in input) {
+            sumSquares += value * value
+        }
+        return sqrt(sumSquares).toFloat()
+    }
+
     fun l2Normalize(input: FloatArray): FloatArray {
         var sumSquares = 0.0
         for (value in input) {
