@@ -15,9 +15,9 @@ import kotlin.math.max
 @Singleton
 class HybridSearchEngine @Inject constructor(
     private val dao: MediaDao,
-    private val embedder: MobileClipEmbedder
+    private val embedder: MobileClipEmbedder,
+    private val parser: QueryParser
 ) {
-    private val parser = QueryParser()
 
     suspend fun search(rawQuery: String, filters: SearchFilters = SearchFilters(), limit: Int = 200): SearchResult {
         val started = System.currentTimeMillis()
@@ -61,11 +61,26 @@ class HybridSearchEngine @Inject constructor(
         } else {
             dao.getIndexedWithEmbeddings(merged.fromEpochMs, merged.toEpochMs, merged.city, merged.country)
         }
-        val vectorRanked = rankVectors(queryVector, vectorPool)
+        
+        // Boost primary key matches
+        val boostedPool = if (parsed.boostKeys.isNotEmpty()) {
+            vectorPool.sortedByDescending { if (it.primaryKey in parsed.boostKeys) 1f else 0f }
+        } else {
+            vectorPool
+        }
+
+        val vectorRanked = rankVectors(queryVector, boostedPool)
 
         val ftsRanks = ftsAllowed.mapIndexed { index, entity -> entity.id to (index + 1) }.toMap()
         val vectorRanks = vectorRanked.mapIndexed { index, pair -> pair.first to (index + 1) }.toMap()
-        val fused = VectorMath.reciprocalRankFusion(listOf(ftsRanks, vectorRanks), k = 60)
+        
+        val boostRanks = if (parsed.boostKeys.isNotEmpty()) {
+            vectorPool.filter { it.primaryKey in parsed.boostKeys }
+                .mapIndexed { index, entity -> entity.id to (index + 1) }
+                .toMap()
+        } else emptyMap()
+
+        val fused = VectorMath.reciprocalRankFusion(listOf(ftsRanks, vectorRanks, boostRanks), k = 60)
         val orderedIds = fused.entries
             .sortedByDescending { it.value }
             .map { it.key }

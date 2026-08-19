@@ -12,6 +12,8 @@ import com.smartgallery.app.core.database.entity.FaceObservationEntity
 import com.smartgallery.app.core.database.entity.IndexingStateEntity
 import com.smartgallery.app.core.database.entity.MediaEntity
 import com.smartgallery.app.core.database.entity.MediaFtsEntity
+import com.smartgallery.app.core.database.entity.ObjectEntity
+import com.smartgallery.app.core.database.entity.TagEntity
 
 @Database(
     entities = [
@@ -19,9 +21,11 @@ import com.smartgallery.app.core.database.entity.MediaFtsEntity
         MediaFtsEntity::class,
         FaceClusterEntity::class,
         FaceObservationEntity::class,
-        IndexingStateEntity::class
+        IndexingStateEntity::class,
+        ObjectEntity::class,
+        TagEntity::class
     ],
-    version = 1,
+    version = 2,
     exportSchema = true
 )
 @TypeConverters(Converters::class)

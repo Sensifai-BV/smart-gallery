@@ -72,7 +72,7 @@ class PhotoDetailViewModel @Inject constructor(
     savedStateHandle: androidx.lifecycle.SavedStateHandle
 ) : ViewModel() {
     private val mediaId: Long = savedStateHandle.get<Long>("mediaId") ?: 0L
-    val item = repository.observeMedia(mediaId)
+    val item = repository.observeMediaFull(mediaId)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 }
 

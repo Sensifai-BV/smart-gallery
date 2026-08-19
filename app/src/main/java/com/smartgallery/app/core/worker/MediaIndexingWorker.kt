@@ -16,16 +16,20 @@ import com.smartgallery.app.R
 import com.smartgallery.app.core.ai.FaceCrop
 import com.smartgallery.app.core.ai.FaceRecognitionEngine
 import com.smartgallery.app.core.ai.ImagePreprocessor
-import com.smartgallery.app.core.ai.MediaTaxonomyEngine
 import com.smartgallery.app.core.ai.MobileClipEmbedder
 import com.smartgallery.app.core.ai.OcrEngine
 import com.smartgallery.app.core.ai.ThermalBatteryMonitor
 import com.smartgallery.app.core.ai.YoloObjectDetector
+import com.smartgallery.app.domain.categories.MediaObjectIndexer
+import com.smartgallery.app.domain.categories.PhraseBank
+import com.smartgallery.app.domain.categories.TaxonomySignals
 import com.smartgallery.app.core.database.MediaMappers
 import com.smartgallery.app.core.database.dao.MediaDao
 import com.smartgallery.app.core.database.entity.FaceClusterEntity
 import com.smartgallery.app.core.database.entity.FaceObservationEntity
 import com.smartgallery.app.core.database.entity.IndexingStateEntity
+import com.smartgallery.app.core.database.entity.ObjectEntity
+import com.smartgallery.app.core.database.entity.TagEntity
 import com.smartgallery.app.core.database.util.VectorMath
 import com.smartgallery.app.core.mediastore.MediaStoreScanner
 import com.smartgallery.app.core.model.DetectedFace
@@ -50,8 +54,12 @@ class MediaIndexingWorker @AssistedInject constructor(
     private val faces: FaceRecognitionEngine,
     private val ocr: OcrEngine,
     private val thermal: ThermalBatteryMonitor,
-    private val taxonomyEngine: MediaTaxonomyEngine
+    private val phraseBank: PhraseBank,
+    private val indexer: MediaObjectIndexer
 ) : CoroutineWorker(appContext, params) {
+
+    private var lastUpdateMs = 0L
+    private val UPDATE_INTERVAL_MS = 1000L // Throttle notifications to 1Hz
 
     override suspend fun doWork(): Result = withContext(Dispatchers.Default) {
         try {
@@ -63,17 +71,22 @@ class MediaIndexingWorker @AssistedInject constructor(
             
             // Warm up AI engines on background thread to trigger lazy loading
             warmUpEngines()
+            phraseBank.initialize()
             
-            ingestMediaStore()
-            processPending()
-            persistProgress(isRunning = false)
+            if (inputData.getBoolean(KEY_RECLASSIFY, false)) {
+                processReclassify()
+            } else {
+                ingestMediaStore()
+                processPending()
+            }
+            persistProgress(isRunning = false, force = true)
             Result.success(workDataOf(KEY_UNLOCKED to true))
         } catch (cancelled: kotlinx.coroutines.CancellationException) {
-            persistProgress(isRunning = false)
+            persistProgress(isRunning = false, force = true)
             throw cancelled
         } catch (error: Exception) {
             Log.e(TAG, "Indexing failed", error)
-            persistProgress(isRunning = false)
+            persistProgress(isRunning = false, force = true)
             Result.retry()
         }
     }
@@ -102,7 +115,7 @@ class MediaIndexingWorker @AssistedInject constructor(
         if (scanned.isNotEmpty() && existing.isNotEmpty()) {
             dao.deleteMissing(scanned.map { it.mediaStoreId })
         }
-        persistProgress(isRunning = true)
+        persistProgress(isRunning = true, force = true)
     }
 
     private suspend fun processPending() {
@@ -113,7 +126,8 @@ class MediaIndexingWorker @AssistedInject constructor(
                     isRunning = true,
                     thermal = resources.isThermalHigh,
                     battery = resources.isBatteryLow,
-                    storage = resources.isStorageLow
+                    storage = resources.isStorageLow,
+                    force = true
                 )
                 thermal.awaitReady()
             }
@@ -131,13 +145,81 @@ class MediaIndexingWorker @AssistedInject constructor(
         markUnlocked()
     }
 
+    private suspend fun processReclassify() {
+        val indexed = dao.getAllWithEmbeddings()
+        for (i in indexed.indices) {
+            val entity = indexed[i]
+            val resources = thermal.current()
+            if (resources.shouldPause) {
+                persistProgress(isRunning = true, thermal = resources.isThermalHigh, force = true)
+                thermal.awaitReady()
+            }
+
+            val embedding = VectorMath.bytesToFloatArray(entity.embedding) ?: continue
+            val uri = Uri.parse(entity.uriString)
+            val signals = TaxonomySignals(
+                uri = uri,
+                relativePath = entity.relativePath,
+                mime = entity.mimeType,
+                kind = entity.kind.name,
+                cameraMake = entity.cameraMake,
+                cameraModel = entity.cameraModel,
+                iso = entity.iso,
+                aperture = entity.aperture,
+                width = entity.width,
+                height = entity.height,
+                embedding = embedding,
+                ocrText = entity.ocrText,
+                yoloLabels = emptyList(), // Not stored separately but could be parsed from tags
+                faceCount = 0, // Heuristic or fetch from dao
+                isVideo = entity.kind == MediaKind.VIDEO
+            )
+
+            val objects = dao.getObjectsForMedia(entity.id).map { 
+                com.smartgallery.app.core.model.DetectedObject(it.label, it.confidence, it.xMin, it.yMin, it.xMax, it.yMax)
+            }
+            val taxonomy = indexer.index(signals, objects)
+            val staticCategories = taxonomy.staticAlbums
+
+            dao.updateInference(
+                id = entity.id,
+                status = ProcessingStatus.INDEXED,
+                primaryKey = taxonomy.primaryKey,
+                primaryScore = taxonomy.primaryScore,
+                staticCategoriesJson = MediaMappers.encodeStringList(staticCategories),
+                usefulnessJson = MediaMappers.encodeUsefulness(taxonomy.usefulness),
+                phash = null,
+                qualityScore = 0f,
+                modelVersions = "v2",
+                ocrText = entity.ocrText,
+                embedding = entity.embedding,
+                failureReason = null,
+                indexedAt = System.currentTimeMillis(),
+                city = entity.city,
+                country = entity.country,
+                cameraMake = entity.cameraMake,
+                cameraModel = entity.cameraModel,
+                iso = entity.iso,
+                shutterSpeed = entity.shutterSpeed,
+                aperture = entity.aperture,
+                focalLength = entity.focalLength,
+                latitude = entity.latitude,
+                longitude = entity.longitude
+            )
+            
+            if (i % 10 == 0) {
+                persistProgress(isRunning = true, force = true)
+            }
+        }
+    }
+
     private suspend fun processOne(id: Long) {
         val entity = dao.getById(id) ?: return
         dao.updateStatus(id, ProcessingStatus.ANALYZING)
         try {
             val uri = Uri.parse(entity.uriString)
-            val categories = mutableSetOf<String>()
             var finalEmbedding: FloatArray? = null
+            var secondEmbedding: FloatArray? = null
             var ocrText = ""
             var failureReason: String? = null
             var finalObjects = emptyList<DetectedObject>()
@@ -179,13 +261,9 @@ class MediaIndexingWorker @AssistedInject constructor(
                         val frameFaces = mutableListOf<FaceCrop>()
                         
                         frames.forEach { frame ->
-                            // Ensure it's a software bitmap for inference
                             val software = preprocessor.softwareCopy(frame)
-                            
                             val emb = embedder.embedImage(software)
                             embeddings.add(emb)
-                            categories.addAll(taxonomyEngine.classify(emb))
-                            
                             frameObjects.addAll(detector.detect(software))
                             val ocrRes = ocr.recognize(software)
                             if (ocrRes.text.length > ocrText.length) ocrText = ocrRes.text
@@ -196,11 +274,8 @@ class MediaIndexingWorker @AssistedInject constructor(
                         }
 
                         if (embeddings.isNotEmpty()) {
-                            val avgEmb = FloatArray(VectorMath.EMBEDDING_DIM)
-                            embeddings.forEach { emb ->
-                                for (i in emb.indices) avgEmb[i] += emb[i]
-                            }
-                            finalEmbedding = VectorMath.l2NormalizeInPlace(avgEmb)
+                            finalEmbedding = embeddings[0]
+                            if (embeddings.size > 1) secondEmbedding = embeddings[1]
                         }
                         
                         finalObjects = frameObjects.groupBy { it.label }
@@ -209,8 +284,6 @@ class MediaIndexingWorker @AssistedInject constructor(
                         val faceResults = processFaces(entity.id, entity.uriString, frameFaces)
                         finalFaces = faceResults.first
                         observations = faceResults.second
-                        
-                        categories.add("videos")
                     } else {
                         failureReason = "extract_frame_failed"
                     }
@@ -223,9 +296,7 @@ class MediaIndexingWorker @AssistedInject constructor(
             } else {
                 val bitmap = preprocessor.decodeBounded(applicationContext.contentResolver, uri, maxEdge = 1024)
                 if (bitmap != null) {
-                    val emb = embedder.embedImage(bitmap)
-                    finalEmbedding = emb
-                    categories.addAll(taxonomyEngine.classify(emb))
+                    finalEmbedding = embedder.embedImage(bitmap)
                     val ocrRes = ocr.recognize(bitmap)
                     ocrText = ocrRes.text
                     finalObjects = detector.detect(bitmap)
@@ -233,13 +304,6 @@ class MediaIndexingWorker @AssistedInject constructor(
                     val faceResults = processFaces(entity.id, entity.uriString, faceCrops)
                     finalFaces = faceResults.first
                     observations = faceResults.second
-                    
-                    // Screenshot heuristics
-                    if (entity.uriString.contains("Screenshots", ignoreCase = true) || 
-                        entity.uriString.contains("Screen records", ignoreCase = true)) {
-                        categories.add("screenshots")
-                    }
-                    
                     bitmap.recycle()
                 } else {
                     failureReason = "decode_failed"
@@ -247,20 +311,38 @@ class MediaIndexingWorker @AssistedInject constructor(
             }
 
             if (failureReason == null && finalEmbedding != null) {
-                applyOcrHeuristics(ocrText, categories)
-                
-                if (finalFaces.isNotEmpty()) categories.add("people")
-
-                val tags = (finalObjects.map { it.label } + categories).distinct()
                 val exif = scanner.readExif(uri)
+                val signals = TaxonomySignals(
+                    uri = uri,
+                    relativePath = entity.relativePath,
+                    mime = entity.mimeType,
+                    kind = entity.kind.name,
+                    cameraMake = exif.cameraMake ?: entity.cameraMake,
+                    cameraModel = exif.cameraModel ?: entity.cameraModel,
+                    iso = exif.iso ?: entity.iso,
+                    aperture = exif.aperture ?: entity.aperture,
+                    width = entity.width,
+                    height = entity.height,
+                    embedding = finalEmbedding,
+                    ocrText = ocrText,
+                    yoloLabels = finalObjects.map { it.label },
+                    faceCount = finalFaces.size,
+                    isVideo = entity.kind == MediaKind.VIDEO,
+                    secondEmbedding = secondEmbedding
+                )
+                
+                val taxonomy = indexer.index(signals, finalObjects)
                 
                 dao.updateInference(
                     id = id,
                     status = ProcessingStatus.INDEXED,
-                    categoriesJson = MediaMappers.encodeStringList(categories.toList()),
-                    tagsJson = MediaMappers.encodeStringList(tags),
-                    detectedLabelsJson = MediaMappers.encodeObjects(finalObjects),
-                    facesJson = MediaMappers.encodeFaces(finalFaces),
+                    primaryKey = taxonomy.primaryKey,
+                    primaryScore = taxonomy.primaryScore,
+                    staticCategoriesJson = MediaMappers.encodeStringList(taxonomy.staticAlbums),
+                    usefulnessJson = MediaMappers.encodeUsefulness(taxonomy.usefulness),
+                    phash = null,
+                    qualityScore = 0f,
+                    modelVersions = "v2",
                     ocrText = ocrText,
                     embedding = VectorMath.floatArrayToBytes(finalEmbedding),
                     failureReason = null,
@@ -276,15 +358,36 @@ class MediaIndexingWorker @AssistedInject constructor(
                     latitude = exif.gps?.latitude ?: entity.latitude,
                     longitude = exif.gps?.longitude ?: entity.longitude
                 )
-                dao.replaceObservations(entity.id, observations)
+
+                val objectEntities = finalObjects.map { obj ->
+                    ObjectEntity(
+                        assetId = id,
+                        label = obj.label,
+                        confidence = obj.confidence,
+                        xMin = obj.left,
+                        yMin = obj.top,
+                        xMax = obj.right,
+                        yMax = obj.bottom,
+                        area = (obj.right - obj.left) * (obj.bottom - obj.top),
+                        source = "yolo"
+                    )
+                }
+                val tagEntities = taxonomy.tags.map { (tag, conf) ->
+                    TagEntity(assetId = id, tagName = tag, confidence = conf, source = "clip")
+                }
+
+                dao.replaceAuxiliaryData(id, observations, objectEntities, tagEntities)
             } else {
                 dao.updateInference(
                     id = id,
                     status = ProcessingStatus.FAILED,
-                    categoriesJson = entity.categoriesJson,
-                    tagsJson = entity.tagsJson,
-                    detectedLabelsJson = entity.detectedLabelsJson,
-                    facesJson = entity.facesJson,
+                    primaryKey = null,
+                    primaryScore = 0f,
+                    staticCategoriesJson = "[]",
+                    usefulnessJson = "{}",
+                    phash = null,
+                    qualityScore = 0f,
+                    modelVersions = null,
                     ocrText = entity.ocrText,
                     embedding = null,
                     failureReason = failureReason ?: "unknown_error",
@@ -304,24 +407,6 @@ class MediaIndexingWorker @AssistedInject constructor(
         } catch (error: Exception) {
             Log.w(TAG, "Failed to index media $id", error)
             dao.updateStatus(id, ProcessingStatus.FAILED)
-        }
-    }
-
-    private fun applyOcrHeuristics(text: String, categories: MutableSet<String>) {
-        if (text.isBlank()) return
-        val lower = text.lowercase()
-        val docPatterns = listOf("contract", "invoice", "receipt", "total", "tax", "billing", "statement", "report")
-        if (docPatterns.any { lower.contains(it) }) {
-            categories.add("documents")
-            if (lower.contains("receipt") || lower.contains("total")) categories.add("receipts")
-        }
-        val chatPatterns = listOf("delivered", "read", "type a message", "online", "last seen")
-        if (chatPatterns.any { lower.contains(it) }) {
-            categories.add("chats")
-            categories.add("screenshots")
-        }
-        if (text.length > 30 && categories.contains("screenshots") && !categories.contains("documents")) {
-            categories.add("memes")
         }
     }
 
@@ -394,8 +479,15 @@ class MediaIndexingWorker @AssistedInject constructor(
         isRunning: Boolean,
         thermal: Boolean = false,
         battery: Boolean = false,
-        storage: Boolean = false
+        storage: Boolean = false,
+        force: Boolean = false
     ) {
+        val now = System.currentTimeMillis()
+        if (!force && isRunning && (now - lastUpdateMs < UPDATE_INTERVAL_MS)) {
+            return
+        }
+        lastUpdateMs = now
+
         val total = dao.countAll()
         val indexed = dao.countByStatus(ProcessingStatus.INDEXED)
         val previous = dao.getIndexingState()
@@ -484,6 +576,7 @@ class MediaIndexingWorker @AssistedInject constructor(
         const val KEY_THERMAL = "thermal"
         const val KEY_BATTERY = "battery"
         const val KEY_STORAGE = "storage"
+        const val KEY_RECLASSIFY = "reclassify"
         const val NOTIFICATION_ID = 7101
     }
 }

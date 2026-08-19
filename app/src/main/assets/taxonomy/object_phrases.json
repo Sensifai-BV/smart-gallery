@@ -1,0 +1,11 @@
+{
+  "dog": ["a photo of a dog", "a cute puppy", "a dog in the park"],
+  "cat": ["a photo of a cat", "a kitten", "a cat sleeping"],
+  "car": ["a car on the road", "a sports car", "a vehicle"],
+  "meme": ["an internet meme", "a funny reaction image with text"],
+  "whiteboard": ["a whiteboard with handwriting", "lecture notes on a board"],
+  "chat_screenshot": ["a screenshot of a chat conversation", "text messages on a phone"],
+  "cinematic": ["a cinematic photograph", "moody low-key lighting", "vintage film still"],
+  "wallpaper": ["a beautiful minimalist landscape", "high resolution vertical photograph"],
+  "document": ["a scanned document", "a paper with text", "an invoice or contract"]
+}

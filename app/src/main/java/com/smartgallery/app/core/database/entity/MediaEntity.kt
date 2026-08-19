@@ -73,14 +73,20 @@ data class MediaEntity(
     val country: String?,
     @ColumnInfo(name = "orientation")
     val orientation: Int,
-    @ColumnInfo(name = "categories_json")
-    val categoriesJson: String,
-    @ColumnInfo(name = "tags_json")
-    val tagsJson: String,
-    @ColumnInfo(name = "detected_labels_json")
-    val detectedLabelsJson: String,
-    @ColumnInfo(name = "faces_json")
-    val facesJson: String,
+    @ColumnInfo(name = "primary_key")
+    val primaryKey: String?,
+    @ColumnInfo(name = "primary_score")
+    val primaryScore: Float = 0f,
+    @ColumnInfo(name = "static_categories_json")
+    val staticCategoriesJson: String,
+    @ColumnInfo(name = "usefulness_json")
+    val usefulnessJson: String,
+    @ColumnInfo(name = "phash")
+    val phash: Long?,
+    @ColumnInfo(name = "quality_score")
+    val qualityScore: Float = 0f,
+    @ColumnInfo(name = "model_versions")
+    val modelVersions: String?,
     @ColumnInfo(name = "ocr_text")
     val ocrText: String,
     @ColumnInfo(name = "embedding", typeAffinity = ColumnInfo.BLOB)
@@ -120,6 +126,8 @@ data class MediaGridItem(
     @ColumnInfo(name = "kind")
     val kind: MediaKind,
     @ColumnInfo(name = "processing_status")
-    val processingStatus: ProcessingStatus
+    val processingStatus: ProcessingStatus,
+    @ColumnInfo(name = "primary_key")
+    val primaryKey: String?
 )
 

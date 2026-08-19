@@ -89,11 +89,10 @@
 
     <!-- Categories -->
     <string name="categories_title">Smart albums</string>
-    <string name="categories_people">People &amp; faces</string>
-    <string name="categories_objects">Objects &amp; scenes</string>
-    <string name="categories_documents">Documents &amp; receipts</string>
+    <string name="categories_people">People</string>
+    <string name="categories_objects">Objects</string>
+    <string name="categories_documents">Documents</string>
     <string name="categories_places">Places</string>
-    <string name="categories_events">Timeline &amp; events</string>
     <string name="categories_see_all">See all</string>
     <string name="categories_empty">Categories appear after the first photos are indexed.</string>
     <string name="category_vehicles">Vehicles</string>
@@ -101,15 +100,26 @@
     <string name="category_food">Food</string>
     <string name="category_architecture">Architecture</string>
     <string name="category_nature">Nature</string>
+    <string name="category_travel">Travel</string>
     <string name="category_screenshots">Screenshots</string>
     <string name="category_documents">Documents</string>
     <string name="category_receipts">Receipts</string>
-    <string name="category_memes">Memes &amp; fun</string>
+    <string name="category_memes">Memes</string>
+    <string name="category_fun">Fun</string>
     <string name="category_videos">Videos</string>
+    <string name="category_portraits">Portraits</string>
+    <string name="category_landscapes">Landscapes</string>
     <string name="category_ids">IDs &amp; cards</string>
-    <string name="category_fashion">Fashion &amp; style</string>
+    <string name="category_fashion">Fashion</string>
     <string name="category_chats">Chats</string>
+    <string name="category_classroom">Classroom</string>
+    <string name="category_whiteboard">Whiteboard</string>
+    <string name="category_wallpapers">Wallpapers</string>
+    <string name="category_other">Other</string>
     <string name="category_people">People</string>
+    <string name="albums_keys_section">Keys</string>
+    <string name="tagged_with">Tagged with %1$s</string>
+    <string name="unlabeled">Unlabeled</string>
     <string name="category_unknown_person">Person %1$d</string>
     <string name="category_unnamed_person">Unnamed person</string>
     <string name="category_item_count">%1$d items</string>

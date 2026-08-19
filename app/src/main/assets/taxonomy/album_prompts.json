@@ -1,0 +1,324 @@
+{
+  "albums": [
+    {
+      "key": "screenshots",
+      "prompts": [
+        "a phone screenshot of an app",
+        "Android status bar and navigation bar",
+        "iOS screenshot",
+        "settings page screenshot",
+        "app UI chrome",
+        "mobile operating system interface",
+        "web browser screenshot",
+        "screenshot of a social media feed",
+        "phone display capture",
+        "screen recording frame",
+        "mobile app dashboard",
+        "notification shade screenshot",
+        "control center screenshot",
+        "lock screen screenshot",
+        "home screen with icons"
+      ]
+    },
+    {
+      "key": "chats",
+      "prompts": [
+        "a screenshot of a WhatsApp conversation",
+        "iMessage chat bubbles",
+        "Telegram chat",
+        "SMS thread",
+        "messaging keyboard visible",
+        "chat interface with text bubbles",
+        "direct message thread",
+        "conversation in a messaging app",
+        "WhatsApp group chat",
+        "Messenger conversation",
+        "Viber chat",
+        "Signal message thread",
+        "discord chat screenshot",
+        "slack channel conversation",
+        "wechat chat bubbles"
+      ]
+    },
+    {
+      "key": "documents",
+      "prompts": [
+        "a photographed paper document",
+        "a contract page",
+        "printed A4 text",
+        "PDF page",
+        "exam paper",
+        "homework sheet",
+        "legal agreement text",
+        "scanned document",
+        "typed report page",
+        "official form with text",
+        "letter on white paper",
+        "newspaper article page",
+        "book page with text",
+        "magazine article",
+        "instruction manual page"
+      ]
+    },
+    {
+      "key": "classroom",
+      "prompts": [
+        "a classroom with desks",
+        "students in a lecture hall",
+        "a school class photo",
+        "a projector slide in a classroom",
+        "university lecture room",
+        "professor giving a lecture",
+        "educational presentation slide",
+        "student desks and chairs",
+        "seminar room",
+        "academic environment",
+        "learning space",
+        "teaching in progress",
+        "school corridor",
+        "library study area",
+        "campus building interior"
+      ]
+    },
+    {
+      "key": "whiteboard",
+      "prompts": [
+        "a whiteboard with writing",
+        "a classroom whiteboard",
+        "notes on a dry-erase board",
+        "a blackboard with chalk",
+        "flipchart in a meeting",
+        "handwritten notes on a board",
+        "diagram on a whiteboard",
+        "math equations on a blackboard",
+        "office whiteboard with brainstorming",
+        "clean whiteboard",
+        "colored markers on a whiteboard",
+        "eraser on a whiteboard tray",
+        "magnetic whiteboard",
+        "presentation board",
+        "bulletin board with papers"
+      ]
+    },
+    {
+      "key": "memes",
+      "prompts": [
+        "an internet meme",
+        "impact font caption meme",
+        "reaction image with caption",
+        "funny edited photo",
+        "comic panel meme",
+        "viral internet joke image",
+        "image with large white text on top and bottom",
+        "funny screenshot with caption",
+        "twitter screenshot meme",
+        "dank meme",
+        "wholesome meme",
+        "sarcastic image",
+        "pop culture reference meme",
+        "cartoon with speech bubble",
+        "meme with a celebrity face"
+      ]
+    },
+    {
+      "key": "fun",
+      "prompts": [
+        "a funny candid photo",
+        "friends joking",
+        "party snapshot",
+        "silly face photo",
+        "people having fun",
+        "laughing friends",
+        "celebration event",
+        "joyful moment",
+        "amusement park photo",
+        "games and activities",
+        "group of happy people",
+        "candid laughter",
+        "vacation fun",
+        "festival atmosphere",
+        "social gathering"
+      ]
+    },
+    {
+      "key": "fashion",
+      "prompts": [
+        "a full outfit photo",
+        "street style look",
+        "clothing product photo",
+        "shoes close-up",
+        "OOTD",
+        "fashion lookbook",
+        "model wearing clothes",
+        "wardrobe and accessories",
+        "jewelry details",
+        "designer bag",
+        "fashion runway",
+        "trendy outfit",
+        "textiles and fabrics",
+        "clothing store display",
+        "mirror selfie outfit"
+      ]
+    },
+    {
+      "key": "people",
+      "prompts": [
+        "a portrait of a person",
+        "group of people",
+        "human face",
+        "candid portrait",
+        "person smiling",
+        "man standing",
+        "woman sitting",
+        "child playing",
+        "older person",
+        "professional headshot",
+        "family photo",
+        "couple posing",
+        "crowd of people",
+        "person walking",
+        "human hands"
+      ]
+    },
+    {
+      "key": "animals",
+      "prompts": [
+        "a photo of a dog",
+        "a cute cat",
+        "wild animal in nature",
+        "pet at home",
+        "bird on a branch",
+        "horse in a field",
+        "fish in an aquarium",
+        "farm animals",
+        "zoo animal",
+        "puppy playing",
+        "kitten sleeping",
+        "rabbit in grass",
+        "deer in the woods",
+        "safari animals",
+        "insect close-up"
+      ]
+    },
+    {
+      "key": "food",
+      "prompts": [
+        "a plate of delicious food",
+        "restaurant meal",
+        "healthy salad",
+        "dessert and cake",
+        "cooking ingredients",
+        "pizza slice",
+        "burger and fries",
+        "cup of coffee",
+        "breakfast table",
+        "fruit basket",
+        "home cooked dinner",
+        "street food",
+        "bakery items",
+        "sushi platter",
+        "beverage in a glass"
+      ]
+    },
+    {
+      "key": "vehicles",
+      "prompts": [
+        "a car on the road",
+        "modern automobile",
+        "classic car",
+        "motorcycle",
+        "bicycle",
+        "airplane in the sky",
+        "train at a station",
+        "bus on a street",
+        "boat on the water",
+        "truck on a highway",
+        "electric vehicle",
+        "luxury car",
+        "emergency vehicle",
+        "public transport",
+        "vehicle interior"
+      ]
+    },
+    {
+      "key": "nature",
+      "prompts": [
+        "a beautiful landscape",
+        "forest with trees",
+        "mountains and peaks",
+        "beach and ocean",
+        "sunset over the horizon",
+        "flowers in a garden",
+        "waterfall in the woods",
+        "clear blue sky",
+        "green field",
+        "lake with reflection",
+        "snowy winter scene",
+        "desert landscape",
+        "autumn leaves",
+        "starry night sky",
+        "scenic view"
+      ]
+    },
+    {
+      "key": "architecture",
+      "prompts": [
+        "a tall skyscraper",
+        "modern building design",
+        "historical monument",
+        "city skyline",
+        "interior of a building",
+        "house facade",
+        "bridge construction",
+        "cathedral or church",
+        "museum architecture",
+        "staircase design",
+        "window patterns",
+        "urban landscape",
+        "architectural detail",
+        "government building",
+        "public square"
+      ]
+    },
+    {
+      "key": "receipts",
+      "prompts": [
+        "a shopping receipt",
+        "cash register slip",
+        "printed transaction record",
+        "store bill",
+        "payment confirmation paper",
+        "invoice for purchase",
+        "restaurant check",
+        "expense record",
+        "thermal paper receipt",
+        "supermarket receipt",
+        "gas station bill",
+        "digital receipt on screen",
+        "vat invoice",
+        "order summary",
+        "billing statement"
+      ]
+    },
+    {
+      "key": "ids",
+      "prompts": [
+        "a national ID card",
+        "driver's license",
+        "passport photo page",
+        "membership card",
+        "employee badge",
+        "identity document",
+        "bank card",
+        "credit card",
+        "health insurance card",
+        "visa sticker",
+        "student ID",
+        "travel document",
+        "residence permit",
+        "government issued ID",
+        "secure document"
+      ]
+    }
+  ]
+}

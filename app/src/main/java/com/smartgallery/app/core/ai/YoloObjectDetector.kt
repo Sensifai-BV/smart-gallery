@@ -4,7 +4,6 @@ import android.graphics.Bitmap
 import ai.onnxruntime.OnnxTensor
 import ai.onnxruntime.OrtSession
 import com.smartgallery.app.core.model.DetectedObject
-import java.util.Locale
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.math.max
@@ -21,13 +20,9 @@ class YoloObjectDetector @Inject constructor(
 
     @Synchronized
     fun detect(bitmap: Bitmap): List<DetectedObject> {
+        val session = session ?: return emptyList()
         val software = preprocessor.softwareCopy(bitmap)
-        val session = session
-        return if (session != null) {
-            runOnnx(session, software)
-        } else {
-            heuristicDetect(software)
-        }
+        return runOnnx(session, software)
     }
 
     private fun runOnnx(session: OrtSession, bitmap: Bitmap): List<DetectedObject> {
@@ -159,89 +154,8 @@ class YoloObjectDetector @Inject constructor(
         return if (union <= 0f) 0f else inter / union
     }
 
-    fun heuristicDetect(bitmap: Bitmap): List<DetectedObject> {
-        val sample = Bitmap.createScaledBitmap(bitmap, 64, 64, true)
-        val pixels = IntArray(64 * 64)
-        sample.getPixels(pixels, 0, 64, 0, 0, 64, 64)
-        if (sample !== bitmap) sample.recycle()
-        var rSum = 0L
-        var gSum = 0L
-        var bSum = 0L
-        var edge = 0
-        var skin = 0
-        var white = 0
-        var green = 0
-        var blue = 0
-        for (i in pixels.indices) {
-            val p = pixels[i]
-            val r = (p shr 16) and 0xFF
-            val g = (p shr 8) and 0xFF
-            val b = p and 0xFF
-            rSum += r
-            gSum += g
-            bSum += b
-            if (r > 200 && g > 200 && b > 200) white++
-            if (g > r + 15 && g > b + 10) green++
-            if (b > r + 20 && b > g + 10) blue++
-            if (r > 95 && g > 40 && b > 20 && r > g && r > b && kotlin.math.abs(r - g) > 15) skin++
-            if (i % 64 != 63) {
-                val n = pixels[i + 1]
-                if (kotlin.math.abs(r - ((n shr 16) and 0xFF)) +
-                    kotlin.math.abs(g - ((n shr 8) and 0xFF)) +
-                    kotlin.math.abs(b - (n and 0xFF)) > 80
-                ) {
-                    edge++
-                }
-            }
-        }
-        val n = pixels.size.toFloat()
-        val detections = ArrayList<DetectedObject>()
-        val aspect = bitmap.width.toFloat() / bitmap.height.coerceAtLeast(1)
-        if (white / n > 0.55f && edge / n > 0.08f) {
-            detections += DetectedObject("document", 0.62f)
-        }
-        if (aspect in 0.45f..0.75f || aspect in 1.6f..2.2f) {
-            if (edge / n > 0.12f && white / n > 0.25f) {
-                detections += DetectedObject("screenshot", 0.58f)
-            }
-        }
-        if (green / n > 0.28f) detections += DetectedObject("potted plant", 0.51f)
-        if (blue / n > 0.30f && green / n > 0.12f) detections += DetectedObject("sea", 0.48f)
-        if (skin / n > 0.12f) detections += DetectedObject("person", 0.55f)
-        val avgR = rSum / n
-        val avgG = gSum / n
-        val avgB = bSum / n
-        if (avgR > 140 && avgG > 90 && avgB < 90) detections += DetectedObject("food", 0.46f)
-        if (detections.isEmpty()) {
-            detections += DetectedObject("scene", 0.30f)
-        }
-        return detections.distinctBy { it.label }
-    }
-
-    fun toCategories(detections: List<DetectedObject>): List<String> {
-        val categories = LinkedHashSet<String>()
-        for (detection in detections) {
-            val label = detection.label.lowercase(Locale.US)
-            when {
-                label in VEHICLES -> categories += "vehicles"
-                label in ANIMALS -> categories += "animals"
-                label in FOOD -> categories += "food"
-                label in ARCHITECTURE -> categories += "architecture"
-                label in NATURE -> categories += "nature"
-                label == "screenshot" -> categories += "screenshots"
-                label == "document" || label == "book" -> categories += "documents"
-                label == "receipt" -> {
-                    categories += "receipts"
-                    categories += "documents"
-                }
-                label == "person" -> categories += "people"
-            }
-        }
-        return categories.toList()
-    }
-
     companion object {
-        const val INPUT = 320
+        const val INPUT = 640
         const val SCORE_THRESHOLD = 0.25f
         val VEHICLES = setOf("car", "truck", "bus", "motorcycle", "bicycle", "train", "boat", "airplane", "vehicle")
         val ANIMALS = setOf(

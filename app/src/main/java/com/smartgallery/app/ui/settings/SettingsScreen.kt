@@ -27,7 +27,7 @@ class SettingsViewModel @Inject constructor(
     private val repository: MediaRepository
 ) : ViewModel() {
     fun reindex() {
-        viewModelScope.launch { repository.startIndexing(force = true) }
+        viewModelScope.launch { repository.reclassify() }
     }
 }
 

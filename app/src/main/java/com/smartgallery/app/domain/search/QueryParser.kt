@@ -2,18 +2,22 @@ package com.smartgallery.app.domain.search
 
 import com.smartgallery.app.core.model.MediaKind
 import com.smartgallery.app.core.model.SearchFilters
+import com.smartgallery.app.domain.categories.TaxonomyAssets
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import javax.inject.Inject
 
 data class ParsedQuery(
     val residualText: String,
-    val filters: SearchFilters
+    val filters: SearchFilters,
+    val boostKeys: List<String> = emptyList()
 )
 
-class QueryParser(
+class QueryParser @Inject constructor(
+    private val assets: TaxonomyAssets,
     private val zoneId: ZoneId = ZoneId.systemDefault()
 ) {
     fun parse(raw: String, base: SearchFilters = SearchFilters()): ParsedQuery {
@@ -116,6 +120,14 @@ class QueryParser(
             text = text.removeRange(match.range)
         }
 
+        val boostKeys = mutableListOf<String>()
+        assets.aliases.forEach { (key, aliases) ->
+            if (aliases.any { text.contains(it, ignoreCase = true) }) {
+                boostKeys.add(key)
+                text = stripWords(text, aliases)
+            }
+        }
+
         val residual = text.replace(Regex("\\s+"), " ").trim()
         return ParsedQuery(
             residualText = residual,
@@ -127,7 +139,8 @@ class QueryParser(
                 documentsOnly = documentsOnly,
                 peopleOnly = peopleOnly,
                 category = category
-            )
+            ),
+            boostKeys = boostKeys
         )
     }
 

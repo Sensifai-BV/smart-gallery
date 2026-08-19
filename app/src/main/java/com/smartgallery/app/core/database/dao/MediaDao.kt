@@ -11,8 +11,17 @@ import com.smartgallery.app.core.database.entity.FaceObservationEntity
 import com.smartgallery.app.core.database.entity.IndexingStateEntity
 import com.smartgallery.app.core.database.entity.MediaEntity
 import com.smartgallery.app.core.database.entity.MediaGridItem
+import com.smartgallery.app.core.database.entity.ObjectEntity
+import com.smartgallery.app.core.database.entity.TagEntity
 import com.smartgallery.app.core.model.ProcessingStatus
+import androidx.room.ColumnInfo
 import kotlinx.coroutines.flow.Flow
+
+data class CategorySignal(
+    @ColumnInfo(name = "primary_key") val primaryKey: String?,
+    @ColumnInfo(name = "static_categories_json") val staticCategoriesJson: String,
+    @ColumnInfo(name = "uri_string") val uriString: String
+)
 
 @Dao
 interface MediaDao {
@@ -22,7 +31,7 @@ interface MediaDao {
 
     @Query(
         """
-        SELECT id, media_store_id, uri_string, date_taken_epoch_ms, date_modified_epoch_ms, kind, processing_status
+        SELECT id, media_store_id, uri_string, date_taken_epoch_ms, date_modified_epoch_ms, kind, processing_status, primary_key
         FROM media
         ORDER BY date_taken_epoch_ms DESC, id DESC
         """
@@ -112,10 +121,13 @@ interface MediaDao {
         """
         UPDATE media SET
             processing_status = :status,
-            categories_json = :categoriesJson,
-            tags_json = :tagsJson,
-            detected_labels_json = :detectedLabelsJson,
-            faces_json = :facesJson,
+            primary_key = :primaryKey,
+            primary_score = :primaryScore,
+            static_categories_json = :staticCategoriesJson,
+            usefulness_json = :usefulnessJson,
+            phash = :phash,
+            quality_score = :qualityScore,
+            model_versions = :modelVersions,
             ocr_text = :ocrText,
             embedding = :embedding,
             failure_reason = :failureReason,
@@ -136,10 +148,13 @@ interface MediaDao {
     suspend fun updateInference(
         id: Long,
         status: ProcessingStatus,
-        categoriesJson: String,
-        tagsJson: String,
-        detectedLabelsJson: String,
-        facesJson: String,
+        primaryKey: String?,
+        primaryScore: Float,
+        staticCategoriesJson: String,
+        usefulnessJson: String,
+        phash: Long?,
+        qualityScore: Float,
+        modelVersions: String?,
         ocrText: String,
         embedding: ByteArray?,
         failureReason: String?,
@@ -181,9 +196,9 @@ interface MediaDao {
           AND (:city IS NULL OR city LIKE '%' || :city || '%')
           AND (:country IS NULL OR country LIKE '%' || :country || '%')
           AND (:kind IS NULL OR kind = :kind)
-          AND (:category IS NULL OR categories_json LIKE '%' || :category || '%')
-          AND (:documentsOnly = 0 OR categories_json LIKE '%document%' OR categories_json LIKE '%receipt%' OR length(ocr_text) > 12)
-          AND (:peopleOnly = 0 OR faces_json != '[]')
+          AND (:category IS NULL OR static_categories_json LIKE '%' || :category || '%' OR primary_key = :category)
+          AND (:documentsOnly = 0 OR static_categories_json LIKE '%documents%' OR static_categories_json LIKE '%receipts%' OR length(ocr_text) > 12)
+          AND (:peopleOnly = 0 OR static_categories_json LIKE '%people%')
         ORDER BY date_taken_epoch_ms DESC
         LIMIT :limit
         """
@@ -207,6 +222,15 @@ interface MediaDao {
         """
     )
     suspend fun getAllWithEmbeddings(): List<MediaEntity>
+
+    @Query(
+        """
+        SELECT primary_key, static_categories_json, uri_string
+        FROM media
+        WHERE processing_status = 'INDEXED'
+        """
+    )
+    fun observeCategorySignals(): Flow<List<CategorySignal>>
 
     @Query(
         """
@@ -247,18 +271,27 @@ interface MediaDao {
     @Query(
         """
         SELECT * FROM media
-        WHERE categories_json LIKE '%' || :category || '%'
+        WHERE static_categories_json LIKE '%' || :category || '%'
         ORDER BY date_taken_epoch_ms DESC
         """
     )
-    fun observeByCategory(category: String): Flow<List<MediaEntity>>
+    fun observeByStaticCategory(category: String): Flow<List<MediaEntity>>
+
+    @Query(
+        """
+        SELECT * FROM media
+        WHERE primary_key = :key
+        ORDER BY date_taken_epoch_ms DESC
+        """
+    )
+    fun observeByPrimaryKey(key: String): Flow<List<MediaEntity>>
 
     @Query(
         """
         SELECT * FROM media
         WHERE length(ocr_text) > 8
-           OR categories_json LIKE '%document%'
-           OR categories_json LIKE '%receipt%'
+           OR static_categories_json LIKE '%documents%'
+           OR static_categories_json LIKE '%receipts%'
         ORDER BY date_taken_epoch_ms DESC
         """
     )
@@ -267,11 +300,11 @@ interface MediaDao {
     @Query(
         """
         SELECT * FROM media
-        WHERE faces_json != '[]' AND faces_json IS NOT NULL
+        WHERE static_categories_json LIKE '%people%'
         ORDER BY date_taken_epoch_ms DESC
         """
     )
-    fun observeWithFaces(): Flow<List<MediaEntity>>
+    fun observeWithPeople(): Flow<List<MediaEntity>>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertIndexingState(state: IndexingStateEntity)
@@ -335,11 +368,36 @@ interface MediaDao {
     @Query("DELETE FROM face_observations WHERE media_id = :mediaId")
     suspend fun deleteObservationsForMedia(mediaId: Long)
 
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertObjects(entities: List<ObjectEntity>)
+
+    @Query("DELETE FROM objects WHERE asset_id = :mediaId")
+    suspend fun deleteObjectsForMedia(mediaId: Long)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertTags(entities: List<TagEntity>)
+
+    @Query("DELETE FROM tags WHERE asset_id = :mediaId")
+    suspend fun deleteTagsForMedia(mediaId: Long)
+
+    @Query("SELECT * FROM objects WHERE asset_id = :mediaId")
+    suspend fun getObjectsForMedia(mediaId: Long): List<ObjectEntity>
+
+    @Query("SELECT * FROM tags WHERE asset_id = :mediaId")
+    suspend fun getTagsForMedia(mediaId: Long): List<TagEntity>
+
     @Transaction
-    suspend fun replaceObservations(mediaId: Long, observations: List<FaceObservationEntity>) {
+    suspend fun replaceAuxiliaryData(
+        mediaId: Long,
+        observations: List<FaceObservationEntity>,
+        objects: List<ObjectEntity>,
+        tags: List<TagEntity>
+    ) {
         deleteObservationsForMedia(mediaId)
-        if (observations.isNotEmpty()) {
-            insertObservations(observations)
-        }
+        deleteObjectsForMedia(mediaId)
+        deleteTagsForMedia(mediaId)
+        if (observations.isNotEmpty()) insertObservations(observations)
+        if (objects.isNotEmpty()) insertObjects(objects)
+        if (tags.isNotEmpty()) insertTags(tags)
     }
 }

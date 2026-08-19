@@ -15,12 +15,10 @@ data class MediaFtsEntity(
     val displayName: String,
     @ColumnInfo(name = "ocr_text")
     val ocrText: String,
-    @ColumnInfo(name = "categories_json")
-    val categoriesJson: String,
-    @ColumnInfo(name = "tags_json")
-    val tagsJson: String,
-    @ColumnInfo(name = "detected_labels_json")
-    val detectedLabelsJson: String,
+    @ColumnInfo(name = "primary_key")
+    val primaryKey: String?,
+    @ColumnInfo(name = "static_categories_json")
+    val staticCategoriesJson: String,
     @ColumnInfo(name = "city")
     val city: String?,
     @ColumnInfo(name = "country")

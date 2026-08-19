@@ -101,7 +101,11 @@ data class MediaItem(
     val durationMs: Long,
     val processingStatus: ProcessingStatus,
     val exif: ExifMetadata,
-    val categories: List<String>,
+    val primaryKey: String?,
+    val primaryScore: Float,
+    val staticCategories: List<String>,
+    val usefulness: Map<String, Float>,
+    val qualityScore: Float,
     val tags: List<String>,
     val detectedObjects: List<DetectedObject>,
     val detectedFaces: List<DetectedFace>,
@@ -135,7 +139,8 @@ data class MediaItem(
             durationMs == other.durationMs &&
             processingStatus == other.processingStatus &&
             exif == other.exif &&
-            categories == other.categories &&
+            primaryKey == other.primaryKey &&
+            staticCategories == other.staticCategories &&
             tags == other.tags &&
             detectedObjects == other.detectedObjects &&
             detectedFaces == other.detectedFaces &&
@@ -207,6 +212,7 @@ data class FaceCluster(
 data class CategoryBucket(
     val key: String,
     val titleResHint: String,
+    val localizedTitle: String? = null,
     val itemCount: Int,
     val coverUriString: String?,
     val kind: CategoryKind

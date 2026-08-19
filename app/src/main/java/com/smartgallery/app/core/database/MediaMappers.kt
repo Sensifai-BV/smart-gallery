@@ -17,7 +17,12 @@ import org.json.JSONObject
 
 object MediaMappers {
 
-    fun toDomain(entity: MediaEntity): MediaItem {
+    fun toDomain(
+        entity: MediaEntity,
+        objects: List<DetectedObject> = emptyList(),
+        tags: List<String> = emptyList(),
+        faces: List<DetectedFace> = emptyList()
+    ): MediaItem {
         return MediaItem(
             id = entity.id,
             mediaStoreId = entity.mediaStoreId,
@@ -54,10 +59,14 @@ object MediaMappers {
                 country = entity.country,
                 orientation = entity.orientation
             ),
-            categories = decodeStringList(entity.categoriesJson),
-            tags = decodeStringList(entity.tagsJson),
-            detectedObjects = decodeObjects(entity.detectedLabelsJson),
-            detectedFaces = decodeFaces(entity.facesJson),
+            primaryKey = entity.primaryKey,
+            primaryScore = entity.primaryScore,
+            staticCategories = decodeStringList(entity.staticCategoriesJson),
+            usefulness = decodeUsefulness(entity.usefulnessJson),
+            qualityScore = entity.qualityScore,
+            tags = tags,
+            detectedObjects = objects,
+            detectedFaces = faces,
             ocrText = entity.ocrText,
             embedding = VectorMath.bytesToFloatArray(entity.embedding),
             failureReason = entity.failureReason
@@ -82,7 +91,11 @@ object MediaMappers {
             durationMs = 0,
             processingStatus = item.processingStatus,
             exif = ExifMetadata(takenAtEpochMs = item.dateTakenEpochMs),
-            categories = emptyList(),
+            primaryKey = item.primaryKey,
+            primaryScore = 0f,
+            staticCategories = emptyList(),
+            usefulness = emptyMap(),
+            qualityScore = 0f,
             tags = emptyList(),
             detectedObjects = emptyList(),
             detectedFaces = emptyList(),
@@ -100,6 +113,28 @@ object MediaMappers {
             memberCount = entity.memberCount,
             centroid = VectorMath.bytesToFloatArray(entity.centroid)
         )
+    }
+
+    fun encodeUsefulness(map: Map<String, Float>): String {
+        val obj = JSONObject()
+        map.forEach { (k, v) -> obj.put(k, v.toDouble()) }
+        return obj.toString()
+    }
+
+    fun decodeUsefulness(raw: String?): Map<String, Float> {
+        if (raw.isNullOrBlank() || raw == "{}") return emptyMap()
+        return try {
+            val obj = JSONObject(raw)
+            val map = mutableMapOf<String, Float>()
+            val keys = obj.keys()
+            while (keys.hasNext()) {
+                val key = keys.next()
+                map[key] = obj.optDouble(key).toFloat()
+            }
+            map
+        } catch (_: Exception) {
+            emptyMap()
+        }
     }
 
     fun encodeStringList(values: List<String>): String {

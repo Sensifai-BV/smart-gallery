@@ -28,6 +28,13 @@ object DatabaseModule {
 
 @Module
 @InstallIn(SingletonComponent::class)
+object CoreModule {
+    @Provides
+    fun provideZoneId(): java.time.ZoneId = java.time.ZoneId.systemDefault()
+}
+
+@Module
+@InstallIn(SingletonComponent::class)
 abstract class RepositoryModule {
     @Binds
     @Singleton

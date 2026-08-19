@@ -18,7 +18,8 @@ import javax.inject.Inject
 @Immutable
 data class CategoriesUiState(
     val people: List<FaceCluster> = emptyList(),
-    val albums: List<CategoryBucket> = emptyList(),
+    val families: List<CategoryBucket> = emptyList(),
+    val keys: List<CategoryBucket> = emptyList(),
     val empty: Boolean = true
 )
 
@@ -29,12 +30,14 @@ class CategoriesViewModel @Inject constructor(
 
     val state: StateFlow<CategoriesUiState> = combine(
         repository.observeFaceClusters(),
-        repository.observeCategoryBuckets()
-    ) { people, buckets ->
+        repository.observeFamilyBuckets(),
+        repository.observeKeyBuckets()
+    ) { people, families, keys ->
         CategoriesUiState(
             people = people,
-            albums = buckets,
-            empty = people.isEmpty() && buckets.isEmpty()
+            families = families,
+            keys = keys,
+            empty = people.isEmpty() && families.isEmpty() && keys.isEmpty()
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), CategoriesUiState())
 
@@ -52,9 +55,12 @@ class CategoryBrowserViewModel @Inject constructor(
     val title: String = key
 
     val items: StateFlow<List<MediaItem>> = when {
-        key == "places" -> repository.observeMedia() // This is a simplified view of "all with places"
+        key == "places" -> repository.observeMedia() // Simplified
         key == "documents" || key == "receipts" || key == "ids" -> repository.observeDocuments()
-        else -> repository.observeByCategory(key)
+        key == "people" -> repository.observeByStaticCategory("people")
+        else -> repository.observeByPrimaryKey(key).combine(repository.observeByStaticCategory(key)) { pk, sc ->
+            (pk + sc).distinctBy { it.id }
+        }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 }
 

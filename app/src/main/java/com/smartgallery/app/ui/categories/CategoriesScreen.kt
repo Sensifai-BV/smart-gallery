@@ -107,15 +107,28 @@ fun CategoriesScreen(
                     }
                 }
                 
-                item(span = { GridItemSpan(2) }) {
-                    SectionTitle(stringResource(R.string.categories_title))
+                if (state.families.isNotEmpty()) {
+                    item(span = { GridItemSpan(2) }) {
+                        SectionTitle(stringResource(R.string.categories_title))
+                    }
+                    items(state.families, key = { "fam_${it.key}" }) { bucket ->
+                        CategoryCard(
+                            bucket = bucket,
+                            onClick = { onOpenCategory(bucket.key) }
+                        )
+                    }
                 }
-                
-                items(state.albums, key = { it.key }) { bucket ->
-                    CategoryCard(
-                        bucket = bucket,
-                        onClick = { onOpenCategory(bucket.key) }
-                    )
+
+                if (state.keys.isNotEmpty()) {
+                    item(span = { GridItemSpan(2) }) {
+                        SectionTitle(stringResource(R.string.albums_keys_section))
+                    }
+                    items(state.keys, key = { "key_${it.key}" }) { bucket ->
+                        CategoryCard(
+                            bucket = bucket,
+                            onClick = { onOpenCategory(bucket.key) }
+                        )
+                    }
                 }
             }
         }
@@ -191,7 +204,10 @@ private fun PersonChip(
 }
 
 @Composable
-private fun CategoryCard(bucket: CategoryBucket, onClick: () -> Unit) {
+private fun CategoryCard(
+    bucket: CategoryBucket,
+    onClick: () -> Unit
+) {
     Card(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
@@ -225,20 +241,32 @@ private fun CategoryCard(bucket: CategoryBucket, onClick: () -> Unit) {
 
 @Composable
 private fun localizedBucketTitle(bucket: CategoryBucket): String {
+    if (bucket.localizedTitle != null) return bucket.localizedTitle
     return when (bucket.key) {
         "videos" -> stringResource(R.string.category_videos)
         "animals" -> stringResource(R.string.category_animals)
         "food" -> stringResource(R.string.category_food)
         "vehicles" -> stringResource(R.string.category_vehicles)
         "nature" -> stringResource(R.string.category_nature)
+        "travel" -> stringResource(R.string.category_travel)
         "screenshots" -> stringResource(R.string.category_screenshots)
         "documents" -> stringResource(R.string.category_documents)
         "ids" -> stringResource(R.string.category_ids)
         "memes" -> stringResource(R.string.category_memes)
         "fashion" -> stringResource(R.string.category_fashion)
         "chats" -> stringResource(R.string.category_chats)
+        "classroom" -> stringResource(R.string.category_classroom)
+        "whiteboard" -> stringResource(R.string.category_whiteboard)
+        "wallpapers" -> stringResource(R.string.category_wallpapers)
+        "portraits" -> stringResource(R.string.category_portraits)
+        "landscapes" -> stringResource(R.string.category_landscapes)
+        "fun" -> stringResource(R.string.category_fun)
+        "architecture" -> stringResource(R.string.category_architecture)
+        "receipts" -> stringResource(R.string.category_receipts)
+        "people" -> stringResource(R.string.category_people)
+        "other" -> stringResource(R.string.category_other)
         "places" -> stringResource(R.string.categories_places)
-        else -> bucket.titleResHint
+        else -> bucket.key.replaceFirstChar { it.uppercase() }
     }
 }
 

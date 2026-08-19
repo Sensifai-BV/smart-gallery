@@ -1,0 +1,12 @@
+{
+  "dog": ["dog", "hund", "chien", "hond", "狗"],
+  "cat": ["cat", "katze", "chat", "kat", "猫"],
+  "car": ["car", "auto", "voiture", "汽车"],
+  "food": ["food", "essen", "nourriture", "voedsel", "食物"],
+  "document": ["document", "dokument", "文档"],
+  "receipt": ["receipt", "beleg", "quittance", "bon", "收据"],
+  "screenshot": ["screenshot", "bildschirmfoto", "capture d'écran", "schermafbeelding", "截图"],
+  "meme": ["meme", "mème", "表情包"],
+  "whiteboard": ["whiteboard", "tableau blanc", "witbord", "白板"],
+  "chat": ["chat", "discussion", "gesprek", "聊天"]
+}

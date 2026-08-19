@@ -1,42 +1,44 @@
 package com.smartgallery.app.domain.categories
 
 import com.smartgallery.app.core.database.MediaMappers
-import com.smartgallery.app.core.database.entity.MediaEntity
+import com.smartgallery.app.core.database.dao.CategorySignal
 import com.smartgallery.app.core.model.CategoryBucket
 import com.smartgallery.app.core.model.CategoryKind
-import com.smartgallery.app.core.model.MediaKind
-import com.smartgallery.app.core.model.TimelineEvent
 import java.time.ZoneId
 import javax.inject.Inject
 import javax.inject.Singleton
 
 @Singleton
-class SmartCategoryClassifier @Inject constructor() {
+class SmartCategoryClassifier @Inject constructor(
+    private val assets: TaxonomyAssets
+) {
 
-    fun buckets(media: List<MediaEntity>): List<CategoryBucket> {
-        val albums = linkedMapOf(
-            "videos" to "category_videos",
+    fun families(signals: List<CategorySignal>): List<CategoryBucket> {
+        val familyDefs = linkedMapOf(
+            "people" to "category_people",
             "animals" to "category_animals",
-            "screenshots" to "category_screenshots",
-            "chats" to "category_chats",
-            "documents" to "category_documents",
-            "ids" to "category_ids",
-            "memes" to "category_memes",
-            "fashion" to "category_fashion",
-            "food" to "category_food",
             "vehicles" to "category_vehicles",
-            "nature" to "category_nature"
+            "food" to "category_food",
+            "nature" to "category_nature",
+            "travel" to "category_travel",
+            "documents" to "category_documents",
+            "screenshots" to "category_screenshots",
+            "wallpapers" to "category_wallpapers",
+            "memes" to "category_memes",
+            "videos" to "category_videos",
+            "portraits" to "category_portraits",
+            "landscapes" to "category_landscapes",
+            "chats" to "category_chats",
+            "classroom" to "category_classroom",
+            "fashion" to "category_fashion",
+            "other" to "category_other"
         )
         
         val out = ArrayList<CategoryBucket>()
         
-        for ((key, hint) in albums) {
-            val matches = if (key == "videos") {
-                media.filter { it.kind == MediaKind.VIDEO }
-            } else {
-                media.filter { entity ->
-                    MediaMappers.decodeStringList(entity.categoriesJson).any { it.equals(key, ignoreCase = true) }
-                }
+        for ((key, hint) in familyDefs) {
+            val matches = signals.filter { signal ->
+                MediaMappers.decodeStringList(signal.staticCategoriesJson).any { it.equals(key, ignoreCase = true) }
             }
             
             if (matches.isNotEmpty()) {
@@ -49,24 +51,30 @@ class SmartCategoryClassifier @Inject constructor() {
                 )
             }
         }
-        
-        val cities = media.filter { !it.city.isNullOrBlank() }.groupBy { it.city.orEmpty() }
-        if (cities.isNotEmpty()) {
-            val totalItems = cities.values.sumOf { it.size }
-            out += CategoryBucket(
-                key = "places",
-                titleResHint = "categories_places",
-                itemCount = totalItems,
-                coverUriString = cities.values.first().first().uriString,
-                kind = CategoryKind.PLACES
-            )
-        }
-        
         return out
     }
 
-    // Timeline and events are removed
-    fun events(media: List<MediaEntity>, zoneId: ZoneId = ZoneId.systemDefault()): List<TimelineEvent> {
-        return emptyList()
+    fun keys(signals: List<CategorySignal>): List<CategoryBucket> {
+        val grouped = signals.filter { it.primaryKey != null && it.primaryKey != "unlabeled" }
+            .groupBy { it.primaryKey!! }
+            .toList()
+            .sortedByDescending { it.second.size }
+
+        val lang = java.util.Locale.getDefault().language
+        
+        return grouped.map { (key, items) ->
+            val localized = assets.keyLabels[key]?.get(lang) ?: 
+                            assets.keyLabels[key]?.get("en") ?: 
+                            key.replaceFirstChar { it.uppercase() }
+            
+            CategoryBucket(
+                key = key,
+                titleResHint = key,
+                localizedTitle = localized,
+                itemCount = items.size,
+                coverUriString = items.first().uriString,
+                kind = CategoryKind.OBJECTS
+            )
+        }
     }
 }

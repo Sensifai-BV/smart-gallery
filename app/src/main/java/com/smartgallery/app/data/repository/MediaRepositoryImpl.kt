@@ -11,7 +11,6 @@ import com.smartgallery.app.core.model.MediaItem
 import com.smartgallery.app.core.model.ProcessingStatus
 import com.smartgallery.app.core.model.SearchFilters
 import com.smartgallery.app.core.model.SearchResult
-import com.smartgallery.app.core.model.TimelineEvent
 import com.smartgallery.app.core.worker.IndexingScheduler
 import com.smartgallery.app.domain.categories.SmartCategoryClassifier
 import com.smartgallery.app.domain.search.HybridSearchEngine
@@ -52,8 +51,32 @@ class MediaRepositoryImpl @Inject constructor(
         }
     }
 
-    override fun observeMedia(id: Long): Flow<MediaItem?> {
-        return dao.observeById(id).map { entity -> entity?.let(MediaMappers::toDomain) }
+    override fun observeMediaFull(id: Long): Flow<MediaItem?> {
+        return combine(
+            dao.observeById(id),
+            kotlinx.coroutines.flow.flow { emit(dao.getObjectsForMedia(id)) },
+            kotlinx.coroutines.flow.flow { emit(dao.getTagsForMedia(id)) },
+            kotlinx.coroutines.flow.flow { emit(dao.getObservationsForMedia(id)) }
+        ) { entity, objects, tags, observations ->
+            entity?.let {
+                MediaMappers.toDomain(
+                    it,
+                    objects = objects.map { o -> com.smartgallery.app.core.model.DetectedObject(o.label, o.confidence, o.xMin, o.yMin, o.xMax, o.yMax) },
+                    tags = tags.map { t -> t.tagName },
+                    faces = observations.map { f -> 
+                        com.smartgallery.app.core.model.DetectedFace(
+                            clusterId = f.clusterId,
+                            displayName = null, // We might need to fetch cluster name
+                            confidence = f.confidence,
+                            left = f.left,
+                            top = f.top,
+                            right = f.right,
+                            bottom = f.bottom
+                        )
+                    }
+                )
+            }
+        }
     }
 
     override fun observeIndexingProgress(): Flow<IndexingProgress> {
@@ -86,8 +109,12 @@ class MediaRepositoryImpl @Inject constructor(
         return dao.observeMediaForCluster(clusterId).map { list -> list.map(MediaMappers::toDomain) }
     }
 
-    override fun observeByCategory(category: String): Flow<List<MediaItem>> {
-        return dao.observeByCategory(category).map { list -> list.map(MediaMappers::toDomain) }
+    override fun observeByStaticCategory(category: String): Flow<List<MediaItem>> {
+        return dao.observeByStaticCategory(category).map { list -> list.map(MediaMappers::toDomain) }
+    }
+
+    override fun observeByPrimaryKey(key: String): Flow<List<MediaItem>> {
+        return dao.observeByPrimaryKey(key).map { list -> list.map(MediaMappers::toDomain) }
     }
 
     override fun observeDocuments(): Flow<List<MediaItem>> {
@@ -100,12 +127,12 @@ class MediaRepositoryImpl @Inject constructor(
         return dao.observeByCity(city).map { list -> list.map(MediaMappers::toDomain) }
     }
 
-    override fun observeCategoryBuckets(): Flow<List<CategoryBucket>> {
-        return dao.observeAll().map { classifier.buckets(it) }
+    override fun observeFamilyBuckets(): Flow<List<CategoryBucket>> {
+        return dao.observeCategorySignals().map { classifier.families(it) }
     }
 
-    override fun observeEvents(): Flow<List<TimelineEvent>> {
-        return dao.observeAll().map { classifier.events(it) }
+    override fun observeKeyBuckets(): Flow<List<CategoryBucket>> {
+        return dao.observeCategorySignals().map { classifier.keys(it) }
     }
 
     override suspend fun search(query: String, filters: SearchFilters): SearchResult {
@@ -118,6 +145,10 @@ class MediaRepositoryImpl @Inject constructor(
 
     override suspend fun startIndexing(force: Boolean) {
         scheduler.enqueue(force)
+    }
+
+    override suspend fun reclassify() {
+        scheduler.enqueue(force = true, reclassify = true)
     }
 
     override suspend fun refreshScan() {

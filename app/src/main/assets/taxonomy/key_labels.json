@@ -1,0 +1,10 @@
+{
+  "dog": { "en": "Dog", "de": "Hund", "fr": "Chien", "nl": "Hond", "zh": "狗" },
+  "cat": { "en": "Cat", "de": "Katze", "fr": "Chat", "nl": "Kat", "zh": "猫" },
+  "car": { "en": "Car", "de": "Auto", "fr": "Voiture", "nl": "Auto", "zh": "汽车" },
+  "food": { "en": "Food", "de": "Essen", "fr": "Nourriture", "nl": "Voedsel", "zh": "食物" },
+  "meme": { "en": "Meme", "de": "Meme", "fr": "Mème", "nl": "Meme", "zh": "表情包" },
+  "whiteboard": { "en": "Whiteboard", "de": "Whiteboard", "fr": "Tableau blanc", "nl": "Witbord", "zh": "白板" },
+  "receipt": { "en": "Receipt", "de": "Beleg", "fr": "Quittance", "nl": "Bon", "zh": "收据" },
+  "chat_screenshot": { "en": "Chat", "de": "Chat", "fr": "Chat", "nl": "Gesprek", "zh": "聊天" }
+}

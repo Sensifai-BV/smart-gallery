@@ -34,9 +34,9 @@ class OnnxModelLoader @Inject constructor(
             val modelDir = File(context.filesDir, "models").apply { mkdirs() }
             val file = File(modelDir, assetPath.replace("/", "_"))
             
-            val assetLength = context.assets.openFd(assetPath).use { it.length }
-            
-            if (!file.exists() || file.length() != assetLength) {
+            // We can't reliably get the length of a compressed asset via openFd.
+            // If the file doesn't exist, we copy it. 
+            if (!file.exists() || file.length() <= 0) {
                 Log.d(TAG, "Copying $assetPath to persistent storage...")
                 context.assets.open(assetPath).use { input ->
                     file.outputStream().use { output -> input.copyTo(output) }
