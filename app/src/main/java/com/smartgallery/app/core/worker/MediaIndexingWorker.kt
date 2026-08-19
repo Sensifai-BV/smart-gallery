@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.media.MediaMetadataRetriever
 import android.net.Uri
+import android.os.Build
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.hilt.work.HiltWorker
@@ -135,10 +136,24 @@ class MediaIndexingWorker @AssistedInject constructor(
                     val t1 = 0L
                     val t2 = (durationMs / 2) * 1000L
                     
-                    val frames = listOfNotNull(
-                        retriever.getFrameAtTime(t1, MediaMetadataRetriever.OPTION_CLOSEST_SYNC),
-                        retriever.getFrameAtTime(t2, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
-                    )
+                    val frames = mutableListOf<Bitmap>()
+                    val times = listOf(t1, t2)
+                    
+                    for (time in times) {
+                        val frame = if (Build.VERSION.SDK_INT >= 27) {
+                            retriever.getScaledFrameAtTime(time, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, 1024, 1024)
+                        } else {
+                            retriever.getFrameAtTime(time, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)?.let { raw ->
+                                if (raw.width > 1280 || raw.height > 1280) {
+                                    val scale = 1024f / maxOf(raw.width, raw.height)
+                                    val scaled = Bitmap.createScaledBitmap(raw, (raw.width * scale).toInt(), (raw.height * scale).toInt(), true)
+                                    if (scaled !== raw) raw.recycle()
+                                    scaled
+                                } else raw
+                            }
+                        }
+                        if (frame != null) frames.add(frame)
+                    }
 
                     if (frames.isNotEmpty()) {
                         val embeddings = mutableListOf<FloatArray>()
@@ -146,14 +161,18 @@ class MediaIndexingWorker @AssistedInject constructor(
                         val frameFaces = mutableListOf<FaceCrop>()
                         
                         frames.forEach { frame ->
+                            // Ensure it's a software bitmap for inference
                             val software = preprocessor.softwareCopy(frame)
+                            
                             val emb = embedder.embedImage(software)
                             embeddings.add(emb)
                             categories.addAll(taxonomyEngine.classify(emb))
+                            
                             frameObjects.addAll(detector.detect(software))
                             val ocrRes = ocr.recognize(software)
                             if (ocrRes.text.length > ocrText.length) ocrText = ocrRes.text
                             frameFaces.addAll(faces.analyze(software))
+                            
                             if (software !== frame) software.recycle()
                             frame.recycle()
                         }
@@ -406,7 +425,7 @@ class MediaIndexingWorker @AssistedInject constructor(
 
     private fun createForeground(processed: Int, total: Int): ForegroundInfo {
         val channelId = "smart_gallery_indexing"
-        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val manager = applicationContext.getSystemService(Context.NOTIFICATION_SERVICE)
                 as android.app.NotificationManager
             val channel = android.app.NotificationChannel(

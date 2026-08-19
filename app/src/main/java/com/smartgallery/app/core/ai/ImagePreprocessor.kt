@@ -24,13 +24,20 @@ class ImagePreprocessor @Inject constructor() {
         return try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
                 val source = ImageDecoder.createSource(resolver, uri)
-                ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
+                val bitmap = ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
                     val longest = max(info.size.width, info.size.height).coerceAtLeast(1)
                     val sample = max(1, longest / maxEdge)
                     decoder.setTargetSampleSize(sample)
                     decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
                     decoder.isMutableRequired = false
-                }.copy(Bitmap.Config.ARGB_8888, false)
+                }
+                if (bitmap.config == Bitmap.Config.ARGB_8888) {
+                    bitmap
+                } else {
+                    bitmap.copy(Bitmap.Config.ARGB_8888, false).also {
+                        bitmap.recycle()
+                    }
+                }
             } else {
                 resolver.openInputStream(uri)?.use { stream ->
                     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -76,11 +83,26 @@ class ImagePreprocessor @Inject constructor() {
         val minEdge = min(source.width, source.height)
         val sx = ((source.width - minEdge) / 2).coerceAtLeast(0)
         val sy = ((source.height - minEdge) / 2).coerceAtLeast(0)
-        val square = Bitmap.createBitmap(source, sx, sy, minEdge, minEdge)
-        return if (square.width == size && square.height == size) {
-            square
+        
+        return if (minEdge > size * 2) {
+            // Efficient crop-and-scale for large bitmaps
+            val matrix = Matrix()
+            val scale = size.toFloat() / minEdge.toFloat()
+            matrix.postTranslate(-sx.toFloat(), -sy.toFloat())
+            matrix.postScale(scale, scale)
+            val out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(out)
+            canvas.drawBitmap(source, matrix, Paint(Paint.FILTER_BITMAP_FLAG))
+            out
         } else {
-            Bitmap.createScaledBitmap(square, size, size, true)
+            val square = Bitmap.createBitmap(source, sx, sy, minEdge, minEdge)
+            if (square.width == size && square.height == size) {
+                square
+            } else {
+                Bitmap.createScaledBitmap(square, size, size, true).also {
+                    if (it !== square) square.recycle()
+                }
+            }
         }
     }
 

@@ -8,7 +8,6 @@ import com.smartgallery.app.core.database.util.VectorMath
 import com.smartgallery.app.core.model.DetectedFace
 import javax.inject.Inject
 import javax.inject.Singleton
-import kotlin.math.max
 import kotlin.math.min
 
 data class FaceCrop(
