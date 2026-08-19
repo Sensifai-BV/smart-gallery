@@ -54,6 +54,9 @@
     <string name="indexing_status">%1$d von %2$d Elementen indiziert</string>
     <string name="indexing_status_empty">Medienbibliothek wird überprüft…</string>
     <string name="indexing_browse_anyway">Trotzdem durchsuchen</string>
+    <string name="indexing_permission_required">Medienzugriff erforderlich</string>
+    <string name="indexing_permission_body">Smart Gallery benötigt die Berechtigung, Ihre Fotos lokal zu scannen und zu indizieren.</string>
+    <string name="indexing_grant_access">Zugriff gewähren</string>
     <string name="indexing_progress">Indizierung: %1$d/%2$d Fotos verarbeitet (%3$d%%)</string>
     <string name="indexing_complete">Bibliothek indexiert</string>
     <string name="indexing_paused_thermal">Pausiert — Gerät ist warm</string>

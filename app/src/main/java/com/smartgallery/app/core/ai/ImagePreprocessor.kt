@@ -99,9 +99,11 @@ class ImagePreprocessor @Inject constructor() {
             if (square.width == size && square.height == size) {
                 square
             } else {
-                Bitmap.createScaledBitmap(square, size, size, true).also {
-                    if (it !== square) square.recycle()
+                val scaled = Bitmap.createScaledBitmap(square, size, size, true)
+                if (scaled !== square && square !== source) {
+                    square.recycle()
                 }
+                scaled
             }
         }
     }

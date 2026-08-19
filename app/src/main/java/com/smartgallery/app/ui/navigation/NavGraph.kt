@@ -41,7 +41,8 @@ fun SmartGalleryNavGraph(
     initialHasPermission: Boolean,
     navController: NavHostController = rememberNavController()
 ) {
-    val start = if (!initialHasOnboarded || !initialHasPermission) Screen.Onboarding.route else Screen.Indexing.route
+    // If permission already granted, skip onboarding pages entirely and go to Loading/Photos
+    val start = if (initialHasPermission) Screen.Indexing.route else Screen.Onboarding.route
     NavHost(
         navController = navController,
         startDestination = start,

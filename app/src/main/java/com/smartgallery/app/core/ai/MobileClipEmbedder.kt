@@ -17,8 +17,8 @@ class MobileClipEmbedder @Inject constructor(
     private val preprocessor: ImagePreprocessor,
     private val loader: OnnxModelLoader
 ) {
-    private val imageSession: OrtSession? = loader.createSession(OnnxModelLoader.MOBILECLIP_IMAGE)
-    private val textSession: OrtSession? = loader.createSession(OnnxModelLoader.MOBILECLIP_TEXT)
+    private val imageSession: OrtSession? by lazy { loader.createSession(OnnxModelLoader.MOBILECLIP_IMAGE) }
+    private val textSession: OrtSession? by lazy { loader.createSession(OnnxModelLoader.MOBILECLIP_TEXT) }
 
     val isOnnxImageReady: Boolean get() = imageSession != null
     val isOnnxTextReady: Boolean get() = textSession != null

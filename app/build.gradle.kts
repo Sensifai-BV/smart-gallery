@@ -11,6 +11,11 @@ ksp {
     arg("room.schemaLocation", "$projectDir/schemas")
     arg("room.incremental", "true")
     arg("room.generateKotlin", "true")
+    arg("hilt.correctErrorTypes", "true")
+}
+
+hilt {
+    enableAggregatingTask = true
 }
 
 android {
@@ -47,7 +52,6 @@ android {
         }
         debug {
             isMinifyEnabled = false
-            applicationIdSuffix = ".debug"
         }
     }
 

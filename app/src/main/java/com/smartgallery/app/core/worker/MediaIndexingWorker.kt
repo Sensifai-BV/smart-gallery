@@ -60,6 +60,10 @@ class MediaIndexingWorker @AssistedInject constructor(
             } catch (error: Exception) {
                 Log.w(TAG, "Foreground service unavailable", error)
             }
+            
+            // Warm up AI engines on background thread to trigger lazy loading
+            warmUpEngines()
+            
             ingestMediaStore()
             processPending()
             persistProgress(isRunning = false)
@@ -71,6 +75,20 @@ class MediaIndexingWorker @AssistedInject constructor(
             Log.e(TAG, "Indexing failed", error)
             persistProgress(isRunning = false)
             Result.retry()
+        }
+    }
+
+    private fun warmUpEngines() {
+        Log.d(TAG, "Warming up AI engines...")
+        try {
+            // Access lazy properties to trigger loading and copying to persistent storage
+            embedder.isOnnxImageReady
+            embedder.isOnnxTextReady
+            detector.isOnnxReady
+            faces.isOnnxReady
+            Log.d(TAG, "AI engines warmed up.")
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed to warm up some engines", e)
         }
     }
 

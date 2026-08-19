@@ -5,6 +5,7 @@ import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
+import com.smartgallery.app.core.worker.IndexingScheduler
 import com.smartgallery.app.image.SmartGalleryImageLoader
 import com.smartgallery.app.ui.onboarding.hasMediaAccess
 import dagger.hilt.android.HiltAndroidApp
@@ -17,7 +18,7 @@ class SmartGalleryApp : Application(), Configuration.Provider, SingletonImageLoa
     lateinit var workerFactory: HiltWorkerFactory
 
     @Inject
-    lateinit var indexingScheduler: com.smartgallery.app.core.worker.IndexingScheduler
+    lateinit var indexingScheduler: IndexingScheduler
 
     override val workManagerConfiguration: Configuration
         get() = Configuration.Builder()

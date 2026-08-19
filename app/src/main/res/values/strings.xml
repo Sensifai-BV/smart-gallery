@@ -62,6 +62,9 @@
     <string name="indexing_status">Indexed %1$d of %2$d items</string>
     <string name="indexing_status_empty">Checking your media library…</string>
     <string name="indexing_browse_anyway">Browse anyway</string>
+    <string name="indexing_permission_required">Media access required</string>
+    <string name="indexing_permission_body">Smart Gallery needs permission to scan and index your photos locally.</string>
+    <string name="indexing_grant_access">Grant access</string>
     <string name="indexing_progress">Indexing: %1$d/%2$d photos processed (%3$d%%)</string>
     <string name="indexing_complete">Library indexed</string>
     <string name="indexing_paused_thermal">Paused — device is warm</string>

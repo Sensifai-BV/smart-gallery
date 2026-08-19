@@ -20,8 +20,8 @@ class FaceRecognitionEngine @Inject constructor(
     private val preprocessor: ImagePreprocessor,
     private val loader: OnnxModelLoader
 ) {
-    private val detectorSession: OrtSession? = loader.createSession(OnnxModelLoader.SCRFD)
-    private val embedderSession: OrtSession? = loader.createSession(OnnxModelLoader.MOBILEFACENET)
+    private val detectorSession: OrtSession? by lazy { loader.createSession(OnnxModelLoader.SCRFD) }
+    private val embedderSession: OrtSession? by lazy { loader.createSession(OnnxModelLoader.MOBILEFACENET) }
 
     val isOnnxReady: Boolean get() = detectorSession != null && embedderSession != null
 
@@ -144,9 +144,11 @@ class FaceRecognitionEngine @Inject constructor(
         )
         if (rect.width() < 8 || rect.height() < 8) return null
         val cropped = Bitmap.createBitmap(bitmap, rect.left, rect.top, rect.width(), rect.height())
-        return Bitmap.createScaledBitmap(cropped, FACE_SIZE, FACE_SIZE, true).also {
-            if (it !== cropped) cropped.recycle()
+        val scaled = Bitmap.createScaledBitmap(cropped, FACE_SIZE, FACE_SIZE, true)
+        if (scaled !== cropped && cropped !== bitmap) {
+            cropped.recycle()
         }
+        return scaled
     }
 
     private fun embedFace(face: Bitmap): FloatArray {

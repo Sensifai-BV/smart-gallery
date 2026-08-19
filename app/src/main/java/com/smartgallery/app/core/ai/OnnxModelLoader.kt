@@ -31,14 +31,25 @@ class OnnxModelLoader @Inject constructor(
             return null
         }
         return try {
-            val bytes = context.assets.open(assetPath).use { it.readBytes() }
+            val modelDir = File(context.filesDir, "models").apply { mkdirs() }
+            val file = File(modelDir, assetPath.replace("/", "_"))
+            
+            val assetLength = context.assets.openFd(assetPath).use { it.length }
+            
+            if (!file.exists() || file.length() != assetLength) {
+                Log.d(TAG, "Copying $assetPath to persistent storage...")
+                context.assets.open(assetPath).use { input ->
+                    file.outputStream().use { output -> input.copyTo(output) }
+                }
+            }
+            
             val options = SessionOptions().apply {
                 setIntraOpNumThreads(2)
                 setInterOpNumThreads(1)
                 setOptimizationLevel(SessionOptions.OptLevel.ALL_OPT)
                 setMemoryPatternOptimization(true)
             }
-            environment.createSession(bytes, options)
+            environment.createSession(file.absolutePath, options)
         } catch (error: Exception) {
             Log.w(TAG, "Failed to load $assetPath", error)
             null

@@ -54,6 +54,9 @@
     <string name="indexing_status">%1$d éléments sur %2$d indexés</string>
     <string name="indexing_status_empty">Vérification de votre médiathèque…</string>
     <string name="indexing_browse_anyway">Parcourir quand même</string>
+    <string name="indexing_permission_required">Accès aux médias requis</string>
+    <string name="indexing_permission_body">Smart Gallery a besoin d\'une autorisation pour numériser et indexer vos photos localement.</string>
+    <string name="indexing_grant_access">Accorder l\'accès</string>
     <string name="indexing_progress">Indexation : %1$d/%2$d photos traitées (%3$d%%)</string>
     <string name="indexing_complete">Bibliothèque indexée</string>
     <string name="indexing_paused_thermal">En pause — l’appareil est chaud</string>

@@ -15,7 +15,7 @@ class YoloObjectDetector @Inject constructor(
     private val preprocessor: ImagePreprocessor,
     private val loader: OnnxModelLoader
 ) {
-    private val session: OrtSession? = loader.createSession(OnnxModelLoader.YOLO11N)
+    private val session: OrtSession? by lazy { loader.createSession(OnnxModelLoader.YOLO11N) }
 
     val isOnnxReady: Boolean get() = session != null
 

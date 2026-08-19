@@ -116,9 +116,12 @@ fun PermissionScreen(
         mutableStateOf(if (hasMediaAccess(context)) PermissionPhase.GRANTED else PermissionPhase.INTRO)
     }
     var denialCount by remember { mutableIntStateOf(0) }
+    var isCompleting by remember { mutableStateOf(false) }
 
-    androidx.compose.runtime.LaunchedEffect(phase) {
-        if (phase == PermissionPhase.GRANTED) {
+    // Auto-navigate if already granted
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        if (hasMediaAccess(context)) {
+            isCompleting = true
             viewModel.complete(onFinished)
         }
     }
@@ -133,6 +136,7 @@ fun PermissionScreen(
         }
         if (imagesGranted) {
             phase = PermissionPhase.GRANTED
+            isCompleting = true
             viewModel.complete(onFinished)
         } else {
             denialCount += 1
@@ -142,6 +146,15 @@ fun PermissionScreen(
                 PermissionPhase.RATIONALE
             }
         }
+    }
+
+    if (isCompleting) {
+        Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+            Box(contentAlignment = Alignment.Center) {
+                androidx.compose.material3.CircularProgressIndicator()
+            }
+        }
+        return
     }
 
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
