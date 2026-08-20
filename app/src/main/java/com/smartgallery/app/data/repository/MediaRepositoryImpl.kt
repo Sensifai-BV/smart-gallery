@@ -19,9 +19,11 @@ import com.smartgallery.app.domain.categories.SmartCategoryClassifier
 import com.smartgallery.app.domain.duplicates.DuplicateDetector
 import com.smartgallery.app.domain.duplicates.DuplicateGroup
 import com.smartgallery.app.domain.search.HybridSearchEngine
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import androidx.paging.Pager
 import androidx.paging.PagingConfig
@@ -46,8 +48,14 @@ class MediaRepositoryImpl @Inject constructor(
         return dao.observeAll().map { list -> list.map(MediaMappers::toDomain) }.distinctUntilChanged()
     }
 
+    @OptIn(ExperimentalCoroutinesApi::class)
     override fun observePagedMedia(): Flow<PagingData<MediaItem>> {
         return combine(
+            preferences.hideDuplicatesOnTimeline,
+            dao.observeNonPrimaryDuplicateIds()
+        ) { hideDuplicates, nonPrimaryList ->
+            if (hideDuplicates) nonPrimaryList.toSet() else emptySet()
+        }.flatMapLatest { nonPrimaryIds ->
             Pager(
                 config = PagingConfig(
                     pageSize = 60,
@@ -55,13 +63,10 @@ class MediaRepositoryImpl @Inject constructor(
                     enablePlaceholders = true
                 ),
                 pagingSourceFactory = { dao.getPagingSource() }
-            ).flow,
-            preferences.hideDuplicatesOnTimeline,
-            dao.observeNonPrimaryDuplicateIds()
-        ) { pagingData, hideDuplicates, nonPrimaryList ->
-            val nonPrimaryIds = if (hideDuplicates) nonPrimaryList.toSet() else emptySet()
-            pagingData.map(MediaMappers::toDomain)
-                .filter { item -> item.id !in nonPrimaryIds }
+            ).flow.map { pagingData ->
+                pagingData.map(MediaMappers::toDomain)
+                    .filter { item -> item.id !in nonPrimaryIds }
+            }
         }
     }
 

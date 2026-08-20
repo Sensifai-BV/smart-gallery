@@ -83,6 +83,20 @@
   "rabbit": [
     "a rabbit or bunny with long ears"
   ],
+  "deer": [
+    "a wild deer, doe, fawn, stag or gazelle with antlers in nature",
+    "a deer animal standing in a forest or meadow, not a dog"
+  ],
+  "fox": [
+    "a wild fox with a bushy tail and pointed ears in nature, not a dog"
+  ],
+  "toy": [
+    "a toy figurine, action figure, doll, Star Wars Baby Yoda Grogu miniature or collectible model",
+    "a plastic toy, plush doll or small character statue, not a real living animal"
+  ],
+  "figurine": [
+    "a collectible figurine, action figure, anime statue or decorative miniature model"
+  ],
   "insect": [
     "a close-up of an insect"
   ],

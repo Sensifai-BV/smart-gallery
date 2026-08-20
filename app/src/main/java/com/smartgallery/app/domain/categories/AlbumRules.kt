@@ -18,7 +18,8 @@ object AlbumRules {
     )
 
     val ANIMAL_KEYS = setOf(
-        "cat", "dog", "bird", "horse", "sheep", "cow", "elephant", "bear", "zebra", "giraffe", "animal"
+        "cat", "dog", "bird", "horse", "sheep", "cow", "elephant", "bear", "zebra", "giraffe", "animal",
+        "deer", "fox", "rabbit", "fish", "wildlife"
     )
 
     val VEHICLE_KEYS = setOf(
@@ -55,7 +56,7 @@ object AlbumRules {
 
     private val CHAT_TOKENS = setOf(
         "typing", "delivered", "seen", "whatsapp", "telegram", "imessage", "wechat",
-        "online", "message", "chat", "unread", "whatsapp", "vu", "en ligne", "écrit",
+        "online", "message", "chat", "unread", "vu", "en ligne", "écrit",
         "verstuurd", "gelesen", "tippt", "schreibt"
     )
 
@@ -71,8 +72,8 @@ object AlbumRules {
     )
 
     private val EXAM_KEYWORDS = setOf(
-        "exam", "quiz", "homework", "question 1", "question 2", "question 3",
-        "multiple choice", "examination", "prüfung", "klausur", "devoir", "midterm", "final exam"
+        "question 1", "question 2", "question 3",
+        "multiple choice", "examination", "prüfung", "klausur", "midterm exam", "final exam"
     )
 
     private val RECEIPT_KEYWORDS = setOf(
@@ -81,9 +82,37 @@ object AlbumRules {
     )
 
     private val ID_KEYWORDS = setOf(
-        "passport", "identity card", "driver's license", "drivers license",
-        "national id", "republic of", "date of birth", "expiry date", "mrz"
+        "passport", "identity card", "driver's license", "drivers license", "driver license",
+        "national id", "republic of", "date of birth", "expiry date", "mrz", "p<", "id card"
     )
+
+    private val MEDICINE_KEYWORDS = setOf(
+        "tablet", "tablets", "capsule", "capsules", "pharma", "pharmacy", "medicine",
+        "syrup", "ointment", "dose", "daily dose", "drops", "dosage", "paracetamol", "ibuprofen",
+        "aspirin", "amoxicillin", "antibiotic", "vitamin", "supplement", "prescription"
+    )
+
+    private val BOOK_KEYWORDS = setOf(
+        "isbn", "chapter", "publisher", "published by", "edition", "author", "volume",
+        "translated by", "foreword", "table of contents", "paperback", "hardcover", "novel"
+    )
+
+    fun isMedicine(ocrText: String): Boolean {
+        val lower = ocrText.lowercase(Locale.US)
+        val hasDosePattern = Regex("""\b\d+\s*(?:mg|ml|mcg|iu)\b""").containsMatchIn(lower) ||
+                Regex("""\b\d+\s*(?:tablets?|capsules?|drops?)\b""").containsMatchIn(lower)
+        val hasPharmaWord = MEDICINE_KEYWORDS.any { lower.contains(it) }
+        return (hasDosePattern && hasPharmaWord) || (hasPharmaWord && lower.length in 8..500)
+    }
+
+    fun isBook(ocrText: String, relativePath: String, displayName: String): Boolean {
+        val lower = ocrText.lowercase(Locale.US)
+        val pathLower = "$relativePath $displayName".lowercase(Locale.US)
+        val hasBookKeyword = BOOK_KEYWORDS.any { lower.contains(it) }
+        val hasIsbn = Regex("""\b(?:isbn|issn)[:\s-]*[0-9-x]{8,}\b""").containsMatchIn(lower)
+        val hasBookPath = pathLower.contains("book") || pathLower.contains("magazine") || pathLower.contains("read")
+        return hasIsbn || (hasBookKeyword && lower.length in 12..600) || (hasBookPath && lower.length >= 8)
+    }
 
     fun isScreenshotPath(relativePath: String, displayName: String): Boolean {
         val relLower = relativePath.lowercase(Locale.US)
@@ -106,15 +135,42 @@ object AlbumRules {
         return SCREENSHOT_PATH_REGEX.containsMatchIn("/$fullPath") || SCREENSHOT_NAME_REGEX.containsMatchIn(nameLower)
     }
 
+    private val BANNER_KEYWORDS = setOf(
+        "off", "sale", "discount", "promo", "shop now", "buy now", "click here", "free shipping",
+        "order now", "special offer", "deal of the day", "limited time", "subscribe", "follow us"
+    )
+
+    private val GRAPHIC_FOLDER_TOKENS = setOf(
+        "100pint", "pins", "pinterest", "poster", "banner", "flyer", "graphic", "design", "artwork", "stickers",
+        "anime", "cartoon", "wallpaper", "avatar", "icons", "telegram stickers"
+    )
+
+    fun isGraphicOrBanner(
+        ocrText: String,
+        relativePath: String,
+        displayName: String,
+        hasCameraExif: Boolean
+    ): Boolean {
+        if (hasCameraExif) return false
+        val pathLower = "$relativePath $displayName".lowercase(Locale.US)
+        val textLower = ocrText.lowercase(Locale.US)
+
+        val hasFolderSignal = GRAPHIC_FOLDER_TOKENS.any { pathLower.contains(it) }
+        val hasKeywordSignal = BANNER_KEYWORDS.any { textLower.contains(it) }
+
+        return hasFolderSignal || hasKeywordSignal
+    }
+
     fun isMeme(
         ocrText: String,
         isExplicitScreenshot: Boolean,
         clipMemeScore: Float,
         isClipHealthy: Boolean,
         pathOrName: String,
-        isDocumentPrior: Boolean
+        isDocumentPrior: Boolean,
+        hasCameraExif: Boolean = false
     ): Boolean {
-        if (isDocumentPrior) return false
+        if (isDocumentPrior || hasCameraExif) return false
 
         val lower = ocrText.lowercase(Locale.US).trim()
         val lines = lower.split("\n").filter { it.isNotBlank() }
@@ -127,29 +183,24 @@ object AlbumRules {
             BANK_KEYWORDS.any { lower.contains(it) } ||
             EXAM_KEYWORDS.any { lower.contains(it) } ||
             RECEIPT_KEYWORDS.any { lower.contains(it) } ||
-            ID_KEYWORDS.any { lower.contains(it) }
+            ID_KEYWORDS.any { lower.contains(it) } ||
+            isMedicine(lower)
         ) {
             return false
         }
 
-        var signals = 0
+        val pathLower = pathOrName.lowercase(Locale.US)
+        val hasMemeKeyword = pathLower.contains("meme") || lower.contains("meme") ||
+                lower.contains("pov:") || lower.contains("when you") || lower.contains("me when")
+        if (hasMemeKeyword) return true
 
-        // Signal 1: Short OCR lines (1-8 lines, length 8-280)
-        if (lineCount in 1..8 && length in 8..280) {
-            signals++
-        }
+        val isShortTextOverGraphic = (lineCount in 1..8 && length in 6..220) &&
+                (isExplicitScreenshot || pathLower.contains("pins") || pathLower.contains("telegram") || pathLower.contains("download") || pathLower.contains("100pint"))
+        if (isShortTextOverGraphic) return true
 
-        // Signal 2: Filename/path contains "meme"
-        if (pathOrName.lowercase(Locale.US).contains("meme")) {
-            signals++
-        }
+        if (isClipHealthy && clipMemeScore >= CLIP_MIN && lineCount in 1..8) return true
 
-        // Signal 3: CLIP meme score >= CLIP_MIN when healthy
-        if (isClipHealthy && clipMemeScore >= CLIP_MIN) {
-            signals++
-        }
-
-        return signals >= 2
+        return false
     }
 
 
@@ -169,11 +220,13 @@ object AlbumRules {
 
     data class DocumentAnalysis(
         val isDocumentPrior: Boolean,
-        val specializedType: String? // "bank_transfer", "exam_paper", "receipt", "id_card", "passport", "drivers_license", "document"
+        val specializedType: String? // "bank_transfer", "exam_paper", "receipt", "id_card", "passport", "drivers_license", "document", "book", "medicine"
     )
 
     fun analyzeDocument(
         ocrText: String,
+        relativePath: String = "",
+        displayName: String = "",
         clipDocScore: Float = 0f,
         clipExamScore: Float = 0f,
         clipBankScore: Float = 0f,
@@ -184,16 +237,17 @@ object AlbumRules {
         val lines = lower.split("\n").filter { it.isNotBlank() }
         val length = lower.length
 
-        var signals = 0
-
-        // Direct Definitive Gate: If strong document/ID/Bank/Receipt/Exam keywords exist, satisfy prior immediately
+        // Direct Definitive Gate: If strong document/ID/Bank/Receipt/Exam/Book/Medicine keywords exist, satisfy prior immediately
         val hasStrongId = ID_KEYWORDS.any { lower.contains(it) } || lower.contains("id card") || lower.contains("identity card")
         val hasStrongBank = BANK_KEYWORDS.any { lower.contains(it) } || (lower.contains("transfer") && lower.contains("amount"))
         val hasStrongExam = EXAM_KEYWORDS.any { lower.contains(it) } || (isClipHealthy && clipExamScore >= 0.27f)
         val hasStrongReceipt = RECEIPT_KEYWORDS.any { lower.contains(it) } || (lower.contains("receipt") && lower.contains("total"))
         val hasStrongDoc = STRONG_DOC_KEYWORDS.any { lower.contains(it) }
+        val isBookDoc = isBook(ocrText, relativePath, displayName)
+        val isMedDoc = isMedicine(ocrText)
 
-        if (hasStrongId || hasStrongBank || hasStrongExam || hasStrongReceipt || hasStrongDoc) {
+        var signals = 0
+        if (hasStrongId || hasStrongBank || hasStrongExam || hasStrongReceipt || hasStrongDoc || isBookDoc || isMedDoc) {
             signals += 2
         }
 
@@ -233,6 +287,8 @@ object AlbumRules {
                     else -> "id_card"
                 }
             }
+            isMedDoc -> "medicine"
+            isBookDoc -> "book"
             hasStrongBank -> "bank_transfer"
             hasStrongExam -> "exam_paper"
             hasStrongReceipt -> "receipt"
