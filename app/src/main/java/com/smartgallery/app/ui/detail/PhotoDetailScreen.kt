@@ -3,8 +3,12 @@ package com.smartgallery.app.ui.detail
 import android.app.Activity
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -27,9 +31,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.union
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -77,7 +82,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
-import coil3.request.allowHardware
 import coil3.request.crossfade
 import com.smartgallery.app.R
 import com.smartgallery.app.core.model.MediaItem
@@ -100,43 +104,57 @@ class PhotoDetailViewModel @Inject constructor(
     private val repository: MediaRepository,
     savedStateHandle: androidx.lifecycle.SavedStateHandle
 ) : ViewModel() {
-    val mediaId: Long = savedStateHandle.get<Long>("mediaId") ?: 0L
-    val item = repository.observeMediaFull(mediaId)
+    val initialMediaId: Long = savedStateHandle.get<Long>("mediaId") ?: 0L
+    val categoryKey: String? = savedStateHandle.get<String>("categoryKey")
+    val clusterId: Long? = savedStateHandle.get<Long>("clusterId")
+
+    val singleItem = repository.observeMediaFull(initialMediaId)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    val mediaList = when {
+        clusterId != null && clusterId > 0L -> {
+            repository.observeMediaForCluster(clusterId)
+        }
+        !categoryKey.isNullOrBlank() -> {
+            val key = categoryKey
+            when {
+                key == "duplicates" -> repository.observeDuplicatesMedia()
+                key.startsWith("city:") -> repository.observeByCity(key.removePrefix("city:"))
+                key.startsWith("group:") -> repository.observeByPeopleGroup(key.removePrefix("group:"))
+                key.startsWith("person:") -> repository.observeMediaForCluster(key.removePrefix("person:").toLongOrNull() ?: 0L)
+                key == "places" -> repository.observeMedia()
+                key == "documents" -> repository.observeDocuments()
+                key == "people" -> repository.observeByStaticCategory("people")
+                else -> repository.observeByKeyOrCategory(key)
+            }
+        }
+        else -> repository.observeMedia()
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     fun renamePerson(clusterId: Long, name: String) {
         viewModelScope.launch { repository.renamePerson(clusterId, name) }
     }
 
-    fun updatePeopleGroup(label: String?) {
+    fun updatePeopleGroup(mediaId: Long, label: String?) {
         viewModelScope.launch { repository.updatePeopleGroupLabel(mediaId, label) }
     }
 
-    fun addTag(tag: String) {
+    fun addTag(mediaId: Long, tag: String) {
         viewModelScope.launch { repository.addTag(mediaId, tag) }
     }
 
-    fun removeTag(tag: String) {
+    fun removeTag(mediaId: Long, tag: String) {
         viewModelScope.launch { repository.removeTag(mediaId, tag) }
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun PhotoDetailScreen(
     onBack: () -> Unit,
     viewModel: PhotoDetailViewModel = hiltViewModel()
 ) {
-    val item by viewModel.item.collectAsStateWithLifecycle()
-    val context = LocalContext.current
-    val colors = LocalGalleryColors.current
-    var showInfo by remember { mutableStateOf(false) }
-    var showGroupDialog by remember { mutableStateOf(false) }
-    var renameFaceTarget by remember { mutableStateOf<Pair<Long, String>?>(null) }
-    var showAddTagDialog by remember { mutableStateOf(false) }
-    var scale by remember { mutableFloatStateOf(1f) }
-    var offset by remember { mutableStateOf(Offset.Zero) }
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
+    val mediaList by viewModel.mediaList.collectAsStateWithLifecycle()
+    val singleItem by viewModel.singleItem.collectAsStateWithLifecycle()
 
     val view = LocalView.current
     if (!view.isInEditMode) {
@@ -150,9 +168,73 @@ fun PhotoDetailScreen(
         }
     }
 
-    var hasPromptedGroup by remember(item?.id) { mutableStateOf(false) }
-    LaunchedEffect(item) {
-        val media = item
+    val targetIndex = remember(mediaList, viewModel.initialMediaId) {
+        mediaList.indexOfFirst { it.id == viewModel.initialMediaId }
+    }
+
+    if (targetIndex >= 0) {
+        androidx.compose.runtime.key(viewModel.initialMediaId, "full_gallery") {
+            PhotoDetailPagerContent(
+                mediaList = mediaList,
+                initialIndex = targetIndex,
+                onBack = onBack,
+                onRenamePerson = viewModel::renamePerson,
+                onUpdatePeopleGroup = viewModel::updatePeopleGroup,
+                onAddTag = viewModel::addTag,
+                onRemoveTag = viewModel::removeTag
+            )
+        }
+    } else if (singleItem != null) {
+        androidx.compose.runtime.key(viewModel.initialMediaId, "single_preview") {
+            PhotoDetailPagerContent(
+                mediaList = listOf(singleItem!!),
+                initialIndex = 0,
+                onBack = onBack,
+                onRenamePerson = viewModel::renamePerson,
+                onUpdatePeopleGroup = viewModel::updatePeopleGroup,
+                onAddTag = viewModel::addTag,
+                onRemoveTag = viewModel::removeTag
+            )
+        }
+    } else {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black)
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun PhotoDetailPagerContent(
+    mediaList: List<MediaItem>,
+    initialIndex: Int,
+    onBack: () -> Unit,
+    onRenamePerson: (Long, String) -> Unit,
+    onUpdatePeopleGroup: (Long, String?) -> Unit,
+    onAddTag: (Long, String) -> Unit,
+    onRemoveTag: (Long, String) -> Unit
+) {
+    val context = LocalContext.current
+    val colors = LocalGalleryColors.current
+    var showInfo by remember { mutableStateOf(false) }
+    var showChrome by remember { mutableStateOf(true) }
+    var showGroupDialog by remember { mutableStateOf(false) }
+    var renameFaceTarget by remember { mutableStateOf<Pair<Long, String>?>(null) }
+    var showAddTagDialog by remember { mutableStateOf(false) }
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
+
+    val pagerState = rememberPagerState(
+        initialPage = initialIndex.coerceIn(0, (mediaList.size - 1).coerceAtLeast(0)),
+        pageCount = { mediaList.size }
+    )
+
+    val currentItem = mediaList.getOrNull(pagerState.currentPage)
+
+    var hasPromptedGroup by remember(currentItem?.id) { mutableStateOf(false) }
+    LaunchedEffect(currentItem) {
+        val media = currentItem
         if (media != null && !hasPromptedGroup && media.detectedFaces.size >= 2 && media.peopleGroupLabel.isNullOrBlank()) {
             hasPromptedGroup = true
             showGroupDialog = true
@@ -164,40 +246,36 @@ fun PhotoDetailScreen(
             .fillMaxSize()
             .background(Color.Black)
     ) {
-        item?.let { media ->
-            val request = remember(media.uriString) {
-                ImageRequest.Builder(context)
-                    .data(Uri.parse(media.uriString))
-                    .crossfade(true)
-                    .allowHardware(false)
-                    .build()
+        HorizontalPager(
+            state = pagerState,
+            modifier = Modifier.fillMaxSize(),
+            beyondViewportPageCount = 1,
+            key = { page -> mediaList[page].id }
+        ) { page ->
+            val media = mediaList[page]
+            if (media.isVideo) {
+                VideoPlayerItem(
+                    media = media,
+                    isPageSelected = (pagerState.currentPage == page),
+                    onSingleTap = { showChrome = !showChrome },
+                    modifier = Modifier.fillMaxSize()
+                )
+            } else {
+                ZoomablePhotoItem(
+                    media = media,
+                    onSingleTap = { showChrome = !showChrome },
+                    modifier = Modifier.fillMaxSize()
+                )
             }
+        }
 
-            AsyncImage(
-                model = request,
-                contentDescription = stringResource(R.string.content_desc_photo),
-                contentScale = ContentScale.Fit,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .graphicsLayer {
-                        scaleX = scale
-                        scaleY = scale
-                        translationX = offset.x
-                        translationY = offset.y
-                    }
-                    .pointerInput(Unit) {
-                        detectTransformGestures { _, pan, zoom, _ ->
-                            scale = (scale * zoom).coerceIn(1f, 4f)
-                            if (scale > 1f) {
-                                offset += pan
-                            } else {
-                                offset = Offset.Zero
-                            }
-                        }
-                    }
-            )
-
-            // Top chrome: Close & Info in safe area (statusBars + cutout)
+        // Top chrome: Close & Info in safe area (statusBars + cutout)
+        AnimatedVisibility(
+            visible = showChrome,
+            enter = fadeIn(),
+            exit = fadeOut(),
+            modifier = Modifier.align(Alignment.TopCenter)
+        ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -206,8 +284,7 @@ fun PhotoDetailScreen(
                             .union(WindowInsets.displayCutout)
                             .only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
                     )
-                    .padding(horizontal = 16.dp, vertical = 8.dp)
-                    .align(Alignment.TopCenter),
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -243,8 +320,15 @@ fun PhotoDetailScreen(
                     )
                 }
             }
+        }
 
-            // Bottom chrome: Share in safe area (navigationBars + cutout)
+        // Bottom chrome: Share in safe area (navigationBars + cutout)
+        AnimatedVisibility(
+            visible = showChrome && currentItem != null,
+            enter = fadeIn(),
+            exit = fadeOut(),
+            modifier = Modifier.align(Alignment.BottomCenter)
+        ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -253,8 +337,7 @@ fun PhotoDetailScreen(
                             .union(WindowInsets.displayCutout)
                             .only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)
                     )
-                    .padding(horizontal = 16.dp, vertical = 8.dp)
-                    .align(Alignment.BottomCenter),
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.End,
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -264,12 +347,14 @@ fun PhotoDetailScreen(
                         .clip(CircleShape)
                         .background(Color(0x66000000))
                         .clickable {
-                            val share = Intent(Intent.ACTION_SEND).apply {
-                                type = media.mimeType
-                                putExtra(Intent.EXTRA_STREAM, Uri.parse(media.uriString))
-                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                            currentItem?.let { media ->
+                                val share = Intent(Intent.ACTION_SEND).apply {
+                                    type = media.mimeType
+                                    putExtra(Intent.EXTRA_STREAM, Uri.parse(media.uriString))
+                                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                }
+                                context.startActivity(Intent.createChooser(share, context.getString(R.string.detail_share)))
                             }
-                            context.startActivity(Intent.createChooser(share, context.getString(R.string.detail_share)))
                         },
                     contentAlignment = Alignment.Center
                 ) {
@@ -285,12 +370,12 @@ fun PhotoDetailScreen(
     }
 
     if (showGroupDialog) {
-        item?.let { media ->
+        currentItem?.let { media ->
             MultiPersonGroupDialog(
                 faces = media.detectedFaces,
                 initialLabel = media.peopleGroupLabel,
                 onConfirm = { groupName ->
-                    viewModel.updatePeopleGroup(groupName)
+                    onUpdatePeopleGroup(media.id, groupName)
                     showGroupDialog = false
                 },
                 onDismiss = { showGroupDialog = false }
@@ -349,7 +434,7 @@ fun PhotoDetailScreen(
                     onClick = {
                         val trimmed = newTagText.trim()
                         if (trimmed.isNotBlank()) {
-                            viewModel.addTag(trimmed)
+                            currentItem?.let { onAddTag(it.id, trimmed) }
                         }
                         showAddTagDialog = false
                     },
@@ -428,7 +513,7 @@ fun PhotoDetailScreen(
                     onClick = {
                         val trimmed = draft.trim()
                         if (trimmed.isNotEmpty()) {
-                            viewModel.renamePerson(clusterId, trimmed)
+                            onRenamePerson(clusterId, trimmed)
                         }
                         renameFaceTarget = null
                     },
@@ -463,7 +548,7 @@ fun PhotoDetailScreen(
             shape = RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp),
             containerColor = colors.surfaceCard
         ) {
-            val media = item
+            val media = currentItem
             if (media == null) {
                 Text(
                     text = stringResource(R.string.not_available),
@@ -477,10 +562,76 @@ fun PhotoDetailScreen(
                     onRenameFace = { clusterId, currentName -> renameFaceTarget = clusterId to currentName },
                     onEditGroup = { showGroupDialog = true },
                     onAddTag = { showAddTagDialog = true },
-                    onRemoveTag = viewModel::removeTag
+                    onRemoveTag = { tag -> onRemoveTag(media.id, tag) }
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun ZoomablePhotoItem(
+    media: MediaItem,
+    onSingleTap: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    var scale by remember { mutableFloatStateOf(1f) }
+    var offset by remember { mutableStateOf(Offset.Zero) }
+
+    val request = remember(media.uriString) {
+        ImageRequest.Builder(context)
+            .data(Uri.parse(media.uriString))
+            .crossfade(true)
+            .build()
+    }
+
+    val zoomModifier = if (scale > 1.01f) {
+        Modifier.pointerInput(Unit) {
+            detectTransformGestures { _, pan, zoom, _ ->
+                val newScale = (scale * zoom).coerceIn(1f, 4f)
+                scale = newScale
+                if (newScale > 1f) {
+                    offset += pan
+                } else {
+                    scale = 1f
+                    offset = Offset.Zero
+                }
+            }
+        }
+    } else {
+        Modifier
+    }
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(Color.Black)
+            .pointerInput(Unit) {
+                detectTapGestures(
+                    onTap = { onSingleTap() },
+                    onDoubleTap = {
+                        scale = if (scale > 1f) 1f else 2.5f
+                        offset = Offset.Zero
+                    }
+                )
+            }
+            .then(zoomModifier),
+        contentAlignment = Alignment.Center
+    ) {
+        AsyncImage(
+            model = request,
+            contentDescription = stringResource(R.string.content_desc_photo),
+            contentScale = ContentScale.Fit,
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    scaleX = scale
+                    scaleY = scale
+                    translationX = offset.x
+                    translationY = offset.y
+                }
+        )
     }
 }
 

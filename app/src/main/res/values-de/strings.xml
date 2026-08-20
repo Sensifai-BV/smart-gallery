@@ -211,5 +211,22 @@
     <string name="settings_reindex_body">MediaStore erneut scannen und ausstehende Inferenz ausführen.</string>
     <string name="reclassify">Neu klassifizieren</string>
     <string name="settings_reclassify_body">Intelligente Alben, Szenen und Tags für indexierte Medien neu bewerten.</string>
+    <string name="settings_vault_title">Verschlüsselter Tresor &amp; Cloud-Auslagerung</string>
+    <string name="settings_vault_desc">Verschlüsseln Sie Ihre Fotos und KI-Tags auf dem Gerät, bevor Sie sie sichern oder in die Cloud auslagern.</string>
+    <string name="settings_vault_export">Verschlüsselten Tresor exportieren (.sgvault)</string>
+    <string name="settings_vault_export_sub">Erstellen Sie ein AES-256-verschlüsseltes Archiv aller Fotos und durchsuchbaren Tags.</string>
+    <string name="settings_vault_restore">Aus verschlüsseltem Tresor wiederherstellen</string>
+    <string name="settings_vault_restore_sub">Fotos und Suchmetadaten aus einer .sgvault-Datei importieren.</string>
+    <string name="settings_vault_webdav">Remote-WebDAV-Cloud-Auslagerung</string>
+    <string name="settings_vault_webdav_sub">Verschlüsselte Tresor-Payloads direkt in Ihre private Cloud / WebDAV hochladen.</string>
+    <string name="vault_enter_password">Tresor-Passwort</string>
+    <string name="vault_password_hint">Verschlüsselungspasswort eingeben (mind. 6 Zeichen)</string>
+    <string name="vault_webdav_url">WebDAV-Endpunkt-URL</string>
+    <string name="vault_webdav_user">WebDAV-Benutzername</string>
+    <string name="vault_webdav_pass">WebDAV-Passwort</string>
+    <string name="vault_upload">Hochladen</string>
+    <string name="vault_export_success">Verschlüsselter Tresor erfolgreich erstellt!</string>
+    <string name="vault_restore_success">%1$d Fotos und Tags wiederhergestellt!</string>
+    <string name="vault_webdav_success">Verschlüsselter Tresor erfolgreich auf WebDAV hochgeladen!</string>
     <string name="cd_bottom_nav">Primär</string>
 </resources>

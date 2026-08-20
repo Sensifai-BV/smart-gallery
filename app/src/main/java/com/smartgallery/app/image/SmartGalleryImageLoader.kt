@@ -8,6 +8,7 @@ import coil3.memory.MemoryCache
 import coil3.request.CachePolicy
 import coil3.request.allowHardware
 import coil3.request.crossfade
+import coil3.video.VideoFrameDecoder
 import okio.Path.Companion.toOkioPath
 
 object SmartGalleryImageLoader {
@@ -15,6 +16,9 @@ object SmartGalleryImageLoader {
         val app = context.applicationContext
         val memoryPercent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) 0.22 else 0.18
         return ImageLoader.Builder(app)
+            .components {
+                add(VideoFrameDecoder.Factory())
+            }
             .memoryCache {
                 MemoryCache.Builder()
                     .maxSizePercent(app, memoryPercent)

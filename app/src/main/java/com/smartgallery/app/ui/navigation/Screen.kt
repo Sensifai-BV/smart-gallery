@@ -6,8 +6,16 @@ sealed class Screen(val route: String) {
     data object Photos : Screen("photos")
     data object Categories : Screen("categories")
     data object Settings : Screen("settings")
-    data object Detail : Screen("detail/{mediaId}") {
-        fun create(mediaId: Long): String = "detail/$mediaId"
+    data object Detail : Screen("detail/{mediaId}?categoryKey={categoryKey}&clusterId={clusterId}") {
+        fun create(
+            mediaId: Long,
+            categoryKey: String? = null,
+            clusterId: Long? = null
+        ): String {
+            val catParam = if (!categoryKey.isNullOrBlank()) "&categoryKey=${android.net.Uri.encode(categoryKey)}" else ""
+            val clusterParam = if (clusterId != null && clusterId > 0) "&clusterId=$clusterId" else ""
+            return "detail/$mediaId?$catParam$clusterParam"
+        }
     }
     data object Person : Screen("person/{clusterId}") {
         fun create(clusterId: Long): String = "person/$clusterId"
