@@ -42,7 +42,8 @@ class MediaObjectIndexer @Inject constructor(
         }
 
         // ====================================================================
-        // STAGE 1: TYPE FLAGS (Screenshots, Memes, Chats, Documents)
+        // ====================================================================
+        // STAGE 1: TYPE FLAGS (Screenshots, Memes, Chats, Documents, Medicine, Books)
         // ====================================================================
         val typeFlags = mutableSetOf<String>()
         val isExplicitScreenshot = AlbumRules.isScreenshotPath(signals.relativePath, signals.displayName)
@@ -59,6 +60,8 @@ class MediaObjectIndexer @Inject constructor(
         val clipReceipt = clipScores["receipt"] ?: 0f
         val docAnalysis = AlbumRules.analyzeDocument(
             ocrText = signals.ocrText,
+            relativePath = signals.relativePath,
+            displayName = signals.displayName,
             clipDocScore = clipDoc,
             clipExamScore = clipExam,
             clipBankScore = clipBank,
@@ -70,6 +73,15 @@ class MediaObjectIndexer @Inject constructor(
             typeFlags.add("document")
         }
 
+        val isMedicine = AlbumRules.isMedicine(signals.ocrText)
+        if (isMedicine) {
+            typeFlags.add("medicine")
+        }
+
+        val isBook = AlbumRules.isBook(signals.ocrText, signals.relativePath, signals.displayName)
+        if (isBook) {
+            typeFlags.add("book")
+        }
 
         val clipMeme = clipScores["meme"] ?: 0f
         val isMeme = AlbumRules.isMeme(
@@ -78,10 +90,21 @@ class MediaObjectIndexer @Inject constructor(
             clipMemeScore = clipMeme,
             isClipHealthy = isClipHealthy,
             pathOrName = "${signals.relativePath}/${signals.displayName}",
-            isDocumentPrior = docAnalysis.isDocumentPrior
+            isDocumentPrior = docAnalysis.isDocumentPrior,
+            hasCameraExif = signals.hasCameraExif
         )
         if (isMeme) {
             typeFlags.add("meme")
+        }
+
+        val isGraphicOrBanner = AlbumRules.isGraphicOrBanner(
+            ocrText = signals.ocrText,
+            relativePath = signals.relativePath,
+            displayName = signals.displayName,
+            hasCameraExif = signals.hasCameraExif
+        )
+        if (isGraphicOrBanner) {
+            typeFlags.add("graphic")
         }
 
         val clipChat = clipScores["chat_screenshot"] ?: 0f
@@ -95,6 +118,9 @@ class MediaObjectIndexer @Inject constructor(
             typeFlags.add("chat")
             typeFlags.add("chat_screenshot")
         }
+
+        val isNonPersonContext = isExplicitScreenshot || docAnalysis.isDocumentPrior ||
+                isMedicine || isBook || isMeme || isGraphicOrBanner
 
         // ====================================================================
         // STAGE 2: YOLO FILTERING & DOCUMENT / CROSS-MODAL VETOES
@@ -121,6 +147,23 @@ class MediaObjectIndexer @Inject constructor(
             val label = obj.label.lowercase(Locale.US)
             val area = ((obj.right - obj.left) * (obj.bottom - obj.top)).coerceIn(0f, 1f)
 
+            // Veto 0: Strict Person Veto for non-photo contexts (Screenshots, IDs, Books, Pills, Memes, Graphics, Clothes without face)
+            if (label == "person") {
+                if (isNonPersonContext) {
+                    val hasGoodFace = faces.any { it.confidence >= 0.60f && ((it.right - it.left) * (it.bottom - it.top)) >= 0.04f }
+                    if (!signals.hasCameraExif || !hasGoodFace) {
+                        continue
+                    }
+                }
+
+                // If no face was detected at all by SCRFD (e.g. clothing, mannequin, drawing, silhouette):
+                if (faces.isEmpty()) {
+                    if (!signals.hasCameraExif || area < 0.35f || obj.confidence < 0.75f || signals.ocrText.length > 20) {
+                        continue
+                    }
+                }
+            }
+
             // Veto 1: Document paper vetoes vehicles, animals, fashion-false
             if (docAnalysis.isDocumentPrior) {
                 if (label in AlbumRules.VEHICLE_KEYS || label in AlbumRules.ANIMAL_KEYS) {
@@ -143,10 +186,18 @@ class MediaObjectIndexer @Inject constructor(
                 continue
             }
 
-            // Veto 4: Vehicle texture hallucination (e.g. dark armor, costume, shiny helmet, metal pattern)
-            // When YOLO vehicle detection is moderate/weak (< 0.60) and CLIP sees no vehicle in the image
+            // Veto 4: Vehicle texture hallucination
             if (label in AlbumRules.VEHICLE_KEYS && isClipHealthy && obj.confidence < 0.60f && maxClipVehicle < AlbumRules.CLIP_MIN) {
                 continue
+            }
+
+            // Veto 5: Screen/TV/Laptop/Monitor false positive on documents, receipts, bank transfers, memes, screenshots, book pages
+            if (label == "tv" || label == "laptop" || label == "cell phone") {
+                val hasTextLines = signals.ocrText.lines().count { it.isNotBlank() } >= 2
+                val hasHeavyText = signals.ocrText.length >= 20 || hasTextLines
+                if (docAnalysis.isDocumentPrior || isExplicitScreenshot || isMeme || isGraphicOrBanner || isBook || isMedicine || hasHeavyText) {
+                    continue
+                }
             }
 
             // Standard confidence & area gates for kept YOLO boxes
@@ -167,21 +218,58 @@ class MediaObjectIndexer @Inject constructor(
         var dominantSource = "none"
         var clipUsed = false
 
-        // Candidate 0: Authoritative Document Prior (ID Card, Passport, Driver's License, Bank Transfer, Receipt, Exam Paper, Contract, Document)
+        // Candidate 0: Authoritative Document / Medicine / Book Prior
         if (docAnalysis.isDocumentPrior && docAnalysis.specializedType != null) {
             dominantKey = docAnalysis.specializedType
             dominantScore = 0.95f
             dominantSource = "doc_${docAnalysis.specializedType}"
+        } else if (isMedicine) {
+            dominantKey = "medicine"
+            dominantScore = 0.90f
+            dominantSource = "medicine_ocr"
+        } else if (isBook) {
+            dominantKey = "book"
+            dominantScore = 0.90f
+            dominantSource = "book_ocr"
+        }
+
+        // Candidate 0.5: Fashion & Clothing Prior (when clothes/shirt/outfit detected without a human face)
+        if (dominantKey == null && faces.isEmpty() && !isNonPersonContext) {
+            val fashionYolo = rawObjects.firstOrNull { it.label.lowercase(Locale.US) in AlbumRules.FASHION_KEYS || it.label.lowercase(Locale.US) in AlbumRules.FASHION_ACCESSORIES }
+            val bestFashionClipEntry = if (isClipHealthy) {
+                clipScores.filter { it.key in AlbumRules.FASHION_KEYS && it.value >= 0.18f }.maxByOrNull { it.value }
+            } else null
+
+            if (fashionYolo != null) {
+                dominantKey = AlbumRules.mapCocoToKey(fashionYolo.label)
+                dominantScore = fashionYolo.confidence
+                dominantSource = "yolo_fashion"
+            } else if (bestFashionClipEntry != null) {
+                dominantKey = bestFashionClipEntry.key
+                dominantScore = bestFashionClipEntry.value
+                dominantSource = "clip_fashion"
+                clipUsed = true
+            } else if (rawObjects.any { it.label.equals("person", ignoreCase = true) }) {
+                dominantKey = "shirt"
+                dominantScore = 0.70f
+                dominantSource = "fashion_torso"
+            }
         }
 
         // Candidate 1: YOLO kept boxes (score = area * confidence)
-        // Winner if area >= 0.06 & conf >= 0.45 (person/animal: area >= 0.03 & conf >= 0.40)
         if (dominantKey == null) {
             val yoloWinners = yoloKept.filter { obj ->
                 val label = obj.label.lowercase(Locale.US)
                 val area = ((obj.right - obj.left) * (obj.bottom - obj.top)).coerceIn(0f, 1f)
-                val isPersonOrAnimal = label == "person" || label in AlbumRules.ANIMAL_KEYS
-                if (isPersonOrAnimal) {
+                val isPerson = label == "person"
+                val isAnimal = label in AlbumRules.ANIMAL_KEYS
+                if (isPerson) {
+                    if (isNonPersonContext && !signals.hasCameraExif) {
+                        false
+                    } else {
+                        area >= 0.05f && obj.confidence >= 0.50f
+                    }
+                } else if (isAnimal) {
                     area >= 0.03f && obj.confidence >= 0.40f
                 } else {
                     area >= 0.06f && obj.confidence >= 0.45f
@@ -198,21 +286,17 @@ class MediaObjectIndexer @Inject constructor(
                 val yoloArea = ((bestYolo.right - bestYolo.left) * (bestYolo.bottom - bestYolo.top)).coerceIn(0f, 1f)
                 val yoloClipScore = clipScores[yoloTaxonomyKey] ?: 0f
 
-                // Check if healthy CLIP with large margin overrides a weak YOLO box
                 val bestContentClipEntry = if (isClipHealthy) {
                     clipScores.filter { it.key !in TYPE_KEYS && it.key !in BANNED_KEYS && it.value >= AlbumRules.CLIP_MIN }
                         .maxByOrNull { it.value }
                 } else null
 
                 val shouldClipOverride = bestContentClipEntry != null && when {
-                    // Case 1: Clothes without a face (YOLO saw person, but it's clothing/fashion)
                     yoloTaxonomyKey == "person" && isPureFashionSignal -> true
-                    // Case 2: Vehicle false positive (YOLO saw vehicle, but CLIP vehicle is low and best CLIP is non-vehicle)
                     yoloTaxonomyKey in AlbumRules.VEHICLE_KEYS && yoloClipScore < AlbumRules.CLIP_MIN && bestYolo.confidence < 0.65f -> true
-                    // Case 3: Small YOLO box with significantly better CLIP score
-                    yoloArea < 0.08f && bestContentClipEntry.value >= yoloClipScore + 0.06f -> true
-                    // Case 4: Moderate confidence YOLO box where CLIP is much higher (> 0.10 margin) and YOLO clip score is near zero
-                    bestYolo.confidence < 0.60f && yoloClipScore < 0.15f && bestContentClipEntry.value >= AlbumRules.CLIP_MIN + 0.05f -> true
+                    yoloTaxonomyKey in AlbumRules.ANIMAL_KEYS && (bestContentClipEntry.key in AlbumRules.ANIMAL_KEYS || bestContentClipEntry.key in listOf("toy", "figurine", "meme")) && bestContentClipEntry.value > yoloClipScore + 0.03f -> true
+                    yoloArea < 0.08f && bestContentClipEntry.value >= yoloClipScore + 0.05f -> true
+                    bestYolo.confidence < 0.70f && bestContentClipEntry.value >= yoloClipScore + 0.06f -> true
                     else -> false
                 }
 
@@ -229,9 +313,9 @@ class MediaObjectIndexer @Inject constructor(
             }
         }
 
-        // Candidate 2: SCRFD faces >= 1 (only when NOT a document prior)
-        if (dominantKey == null && faces.isNotEmpty() && !docAnalysis.isDocumentPrior) {
-            val validFaces = faces.filter { it.confidence >= 0.50f }
+        // Candidate 2: SCRFD faces >= 1 (ONLY for genuine real camera photos / non-document / non-meme / non-screenshot / non-medicine / non-book)
+        if (dominantKey == null && faces.isNotEmpty() && !isNonPersonContext) {
+            val validFaces = faces.filter { it.confidence >= 0.60f }
             if (validFaces.isNotEmpty()) {
                 dominantKey = "person"
                 dominantScore = validFaces.maxOf { it.confidence }
@@ -273,6 +357,12 @@ class MediaObjectIndexer @Inject constructor(
         }
         if (isChat) {
             tagsMap["chat"] = 1.0f
+        }
+        if (isMedicine) {
+            tagsMap["medicine"] = 1.0f
+        }
+        if (isBook) {
+            tagsMap["book"] = 1.0f
         }
         if (docAnalysis.specializedType != null) {
             tagsMap[docAnalysis.specializedType] = 1.0f
@@ -336,7 +426,7 @@ class MediaObjectIndexer @Inject constructor(
         if (typeFlags.contains("document") || typeFlags.contains("receipt") ||
             typeFlags.contains("bank_transfer") || typeFlags.contains("exam_paper") ||
             typeFlags.contains("id_card") || typeFlags.contains("passport") ||
-            typeFlags.contains("drivers_license")
+            typeFlags.contains("drivers_license") || typeFlags.contains("book")
         ) {
             staticAlbums.add(AlbumTaxonomy.DOCUMENTS)
         }
@@ -350,23 +440,27 @@ class MediaObjectIndexer @Inject constructor(
             staticAlbums.add(AlbumTaxonomy.CLASSROOM)
         }
 
-        // 5. people & portraits (STRICTLY SUPPRESSED if docAnalysis.isDocumentPrior == true)
-        val validFaces = faces.filter { it.confidence >= 0.50f }
-        val faceAreaThreshold = if (isExplicitScreenshot) 0.08f else 0.02f
-        val hasPeopleFace = validFaces.any { ((it.right - it.left) * (it.bottom - it.top)) >= faceAreaThreshold }
-        val hasYoloPerson = yoloKept.any {
-            it.label.equals("person", ignoreCase = true) &&
-                    ((it.right - it.left) * (it.bottom - it.top)) >= (if (isExplicitScreenshot) 0.08f else 0.05f)
-        }
+        // 5. people & portraits (STRICTLY SUPPRESSED on documents, IDs, medicines, books, screenshots, memes, graphics, and clothes without faces)
+        val validFaces = faces.filter { it.confidence >= 0.60f }
+        val largestFaceArea = validFaces.maxOfOrNull { (it.right - it.left) * (it.bottom - it.top) } ?: 0f
+        val isForbiddenPeople = isNonPersonContext || (faces.isEmpty() && !signals.hasCameraExif)
 
         val isPureClothing = isPureFashionSignal || (faces.isEmpty() && dominantKey in AlbumRules.FASHION_KEYS)
+        val hasGenuineFace = validFaces.any { face ->
+            val faceArea = (face.right - face.left) * (face.bottom - face.top)
+            faceArea >= 0.02f && face.confidence >= 0.65f
+        }
+        val hasGenuineCameraFullBody = faces.isEmpty() && signals.hasCameraExif && yoloKept.any {
+            it.label.equals("person", ignoreCase = true) &&
+                    ((it.right - it.left) * (it.bottom - it.top)) >= 0.35f &&
+                    it.confidence >= 0.75f
+        }
 
-        if (!docAnalysis.isDocumentPrior && (hasPeopleFace || (hasYoloPerson && !isPureClothing) || (dominantKey == "person" && !isPureClothing))) {
+        if (!isForbiddenPeople && !isPureClothing && (hasGenuineFace || hasGenuineCameraFullBody || (dominantKey == "person" && !isNonPersonContext))) {
             staticAlbums.add(AlbumTaxonomy.PEOPLE)
-            val largestFaceArea = validFaces.maxOfOrNull { (it.right - it.left) * (it.bottom - it.top) } ?: 0f
             val clipPortrait = if (isClipHealthy) (clipScores["portrait"] ?: 0f) else 0f
             val clipSelfie = if (isClipHealthy) (clipScores["selfie"] ?: 0f) else 0f
-            if (largestFaceArea >= 0.12f || clipPortrait >= AlbumRules.CLIP_MIN || clipSelfie >= AlbumRules.CLIP_MIN) {
+            if (largestFaceArea >= 0.10f || clipPortrait >= AlbumRules.CLIP_MIN || clipSelfie >= AlbumRules.CLIP_MIN) {
                 staticAlbums.add(AlbumTaxonomy.PORTRAITS)
             }
         }
@@ -425,8 +519,8 @@ class MediaObjectIndexer @Inject constructor(
         }
 
         // 11. fashion
-        val hasClipFashion = isClipHealthy && AlbumRules.FASHION_KEYS.any { (clipScores[it] ?: 0f) >= AlbumRules.CLIP_MIN }
-        if (hasClipFashion || dominantKey in AlbumRules.FASHION_KEYS || finalTags.keys.any { it in AlbumRules.FASHION_KEYS }) {
+        val hasClipFashion = isClipHealthy && AlbumRules.FASHION_KEYS.any { (clipScores[it] ?: 0f) >= 0.18f }
+        if (hasClipFashion || dominantKey in AlbumRules.FASHION_KEYS || finalTags.keys.any { it in AlbumRules.FASHION_KEYS } || dominantKey == "clothing") {
             staticAlbums.add(AlbumTaxonomy.FASHION)
         }
 
@@ -442,12 +536,14 @@ class MediaObjectIndexer @Inject constructor(
             staticAlbums.add(AlbumTaxonomy.VIDEOS)
         }
 
-        // 14. wallpapers
-        val aspect = if (signals.height > 0) signals.width.toFloat() / signals.height else 1f
-        val isWallpaperPath = signals.relativePath.lowercase(Locale.US).contains("wallpaper")
-        if (isWallpaperPath || (aspect in 0.4f..0.8f && !signals.isVideo && dominantKey != null &&
-                    faces.isEmpty() && signals.ocrText.length < 10 && !isExplicitScreenshot && !docAnalysis.isDocumentPrior)
-        ) {
+        // 14. wallpapers (STRICTLY for actual wallpapers, NEVER for TV photos or skin selfies)
+        val isWallpaperPath = signals.relativePath.lowercase(Locale.US).contains("wallpaper") ||
+                signals.displayName.lowercase(Locale.US).contains("wallpaper")
+        val isClipWallpaper = isClipHealthy && (clipScores["wallpaper"] ?: 0f) >= 0.30f &&
+                (clipScores["wallpaper"] ?: 0f) > (clipScores["tv"] ?: 0f) &&
+                (clipScores["wallpaper"] ?: 0f) > (clipScores["portrait"] ?: 0f)
+
+        if (isWallpaperPath || isClipWallpaper) {
             staticAlbums.add(AlbumTaxonomy.WALLPAPERS)
         }
 

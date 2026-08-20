@@ -64,7 +64,7 @@ class SmartCategoryClassifier @Inject constructor(
                     it.primaryKey !in AlbumTaxonomy.ALL_ALBUMS
         }
             .groupBy { it.primaryKey!! }
-            .filter { it.value.size >= 3 } // Dynamic albums shown when count >= 3
+            .filter { it.value.isNotEmpty() } // Dynamic albums shown for any recognized key
             .toList()
             .sortedByDescending { it.second.size }
 

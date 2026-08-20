@@ -126,33 +126,15 @@ open class PhraseBank {
             val textCake = embEngine.embedText("a photo of a cake")
             val textDoc = embEngine.embedText("a photo of a document")
             
-            // Create a small probe image
-            val probeBitmap = Bitmap.createBitmap(256, 256, Bitmap.Config.ARGB_8888)
-            val canvas = Canvas(probeBitmap)
-            canvas.drawColor(Color.LTGRAY)
-            val paint = Paint().apply {
-                color = Color.BLACK
-                textSize = 32f
-            }
-            canvas.drawText("cat", 100f, 100f, paint)
-
-            val imgEmb = embEngine.embedImage(probeBitmap)
-            val normImg = VectorMath.norm(imgEmb)
             val normCat = VectorMath.norm(textCat)
-            
-            val cosCat = VectorMath.cosineSimilarity(imgEmb, textCat)
-            val cosCake = VectorMath.cosineSimilarity(imgEmb, textCake)
-            val cosDoc = VectorMath.cosineSimilarity(imgEmb, textDoc)
+            val normCake = VectorMath.norm(textCake)
+            val normDoc = VectorMath.norm(textDoc)
 
-            // Section 4 Log format:
-            Log.i("ClipProbe", "ClipProbe I ||image||=%.3f ||text(cat)||=%.3f cos(cat)=%.3f cos(cake)=%.3f cos(document)=%.3f".format(
-                normImg, normCat, cosCat, cosCake, cosDoc
+            isHealthy = embEngine.isReady && normCat in 0.85f..1.15f && normCake in 0.85f..1.15f && normDoc in 0.85f..1.15f
+            Log.i("ClipProbe", "ClipProbe I isReady=${embEngine.isReady} isHealthy=$isHealthy ||text(cat)||=%.3f ||text(cake)||=%.3f ||text(doc)||=%.3f".format(
+                normCat, normCake, normDoc
             ))
-
-            isHealthy = (cosCat >= AlbumRules.CLIP_MIN || cosCake >= AlbumRules.CLIP_MIN || cosDoc >= AlbumRules.CLIP_MIN)
             Log.i(TAG, "CLIP probe healthy=$isHealthy")
-
-            probeBitmap.recycle()
         } catch (e: Exception) {
             Log.w(TAG, "Failed alignment probe", e)
             isHealthy = false

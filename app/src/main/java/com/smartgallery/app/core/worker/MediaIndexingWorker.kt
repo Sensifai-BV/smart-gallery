@@ -36,6 +36,7 @@ import com.smartgallery.app.core.model.IndexingProgress
 import com.smartgallery.app.core.model.MediaKind
 import com.smartgallery.app.core.model.ProcessingStatus
 import com.smartgallery.app.domain.categories.AlbumRules
+import com.smartgallery.app.domain.categories.CanonicalTagResolver
 import com.smartgallery.app.domain.categories.MediaObjectIndexer
 import com.smartgallery.app.domain.categories.PhraseBank
 import com.smartgallery.app.domain.categories.TaxonomySignals
@@ -61,7 +62,8 @@ class MediaIndexingWorker @AssistedInject constructor(
     private val ocr: OcrEngine,
     private val thermal: ThermalBatteryMonitor,
     private val phraseBank: PhraseBank,
-    private val indexer: MediaObjectIndexer
+    private val indexer: MediaObjectIndexer,
+    private val tagResolver: CanonicalTagResolver
 ) : CoroutineWorker(appContext, params) {
 
     private var lastUpdateMs = 0L
@@ -103,8 +105,7 @@ class MediaIndexingWorker @AssistedInject constructor(
     private fun warmUpEngines() {
         Log.d(TAG, "Warming up AI engines...")
         try {
-            embedder.isOnnxImageReady
-            embedder.isOnnxTextReady
+            embedder.isReady
             detector.isOnnxReady
             faces.isOnnxReady
             Log.d(TAG, "AI engines warmed up.")
@@ -422,21 +423,33 @@ class MediaIndexingWorker @AssistedInject constructor(
                         source = "yolo"
                     )
                 }
-                val tagEntities = taxonomy.tags.map { (tag, conf) ->
-                    TagEntity(assetId = id, tagName = tag, confidence = conf, source = "clip")
+                val tagEntities = taxonomy.tags.mapNotNull { (tag, conf) ->
+                    val resolved = tagResolver.resolve(tag, conf, "clip")
+                    resolved?.let {
+                        TagEntity(assetId = id, tagName = it.canonicalKey, confidence = it.confidence, source = it.source)
+                    }
                 }
 
                 val docEvidence = if (taxonomy.typeFlags.contains("document") || ocrText.isNotBlank()) {
-                    val digits = Regex("""\b\d{2,}\b""").findAll(ocrText).map { it.value }.toList()
+                    val cleanOcr = ocrText.lowercase(Locale.US).trim()
+                    val ibanMatch = Regex("""\b[A-Z]{2}[0-9]{2}[A-Z0-9]{4,30}\b""", RegexOption.IGNORE_CASE).find(ocrText)?.value
+                    val swiftMatch = Regex("""\b[A-Z]{6}[A-Z0-9]{2}([A-Z0-9]{3})?\b""").find(ocrText)?.value
+                    val refMatch = Regex("""(?i)\b(?:ref|reference|referenz|transaction\s*id|tracking\s*no|receipt\s*no)[:\s#]*([a-z0-9\-_]{4,30})\b""").find(ocrText)?.groupValues?.getOrNull(1)
+                    val amounts = Regex("""(?i)(?:chf|eur|usd|gbp|\$|€|£)\s*([\d',.]+)|([\d',.]+)\s*(?:chf|eur|usd|gbp|\$|€|£)""").findAll(ocrText).mapNotNull { m ->
+                        val raw = m.groupValues[1].ifEmpty { m.groupValues[2] }.replace("'", "").replace(",", "").trim()
+                        if (raw.toDoubleOrNull() != null) raw else null
+                    }.distinct().toList()
+                    val dates = Regex("""\b(?:\d{4}[./-]\d{1,2}[./-]\d{1,2}|\d{1,2}[./-]\d{1,2}[./-]\d{2,4})\b""").findAll(ocrText).map { it.value }.distinct().toList()
+
                     com.smartgallery.app.core.database.entity.DocumentEvidenceEntity(
                         mediaId = id,
                         documentType = taxonomy.dominantKey ?: "document",
-                        ocrNormalizedText = ocrText.lowercase(Locale.US).trim(),
-                        iban = if (ocrText.contains("iban", ignoreCase = true)) "detected" else null,
-                        swift = if (ocrText.contains("swift", ignoreCase = true)) "detected" else null,
-                        referenceNumber = digits.firstOrNull(),
-                        amountsJson = "[]",
-                        datesJson = "[]"
+                        ocrNormalizedText = cleanOcr,
+                        iban = ibanMatch,
+                        swift = swiftMatch,
+                        referenceNumber = refMatch ?: Regex("""\b\d{6,}\b""").find(ocrText)?.value,
+                        amountsJson = MediaMappers.encodeStringList(amounts),
+                        datesJson = MediaMappers.encodeStringList(dates)
                     )
                 } else null
 
@@ -570,7 +583,7 @@ class MediaIndexingWorker @AssistedInject constructor(
             val faceArea = (face.right - face.left) * (face.bottom - face.top)
             val isTinyAvatar = isScreenshot && faceArea < 0.02f
 
-            val match = faces.matchCluster(crop.embedding, candidates)
+            val match = faces.matchCluster(crop.embedding, candidates, crop.isProfile)
             var clusterId = match.clusterId
 
             if (clusterId == null) {
@@ -669,20 +682,24 @@ class MediaIndexingWorker @AssistedInject constructor(
             val named = clusters.filter { !it.displayName.isNullOrBlank() }
             val unnamed = clusters.filter { it.displayName.isNullOrBlank() }
 
-            // 1. Attach unnamed -> named if centroid cosine >= 0.42
+            // 1. High-confidence margin-aware attachment of unnamed to named (>= 0.60, margin >= 0.08)
             for (u in unnamed) {
                 val uCentroid = VectorMath.bytesToFloatArray(u.centroid) ?: continue
                 var bestNamed: FaceClusterEntity? = null
-                var bestSim = 0.42f
+                var bestSim = 0.60f
+                var secondBestSim = 0f
                 for (n in named) {
                     val nCentroid = VectorMath.bytesToFloatArray(n.centroid) ?: continue
                     val sim = VectorMath.cosineSimilarity(uCentroid, nCentroid)
                     if (sim > bestSim) {
+                        secondBestSim = bestSim
                         bestSim = sim
                         bestNamed = n
+                    } else if (sim > secondBestSim) {
+                        secondBestSim = sim
                     }
                 }
-                if (bestNamed != null) {
+                if (bestNamed != null && (bestSim - secondBestSim >= 0.08f || named.size == 1)) {
                     val nCentroid = VectorMath.bytesToFloatArray(bestNamed.centroid)
                     val newCount = bestNamed.memberCount + u.memberCount
                     val merged = if (nCentroid != null) {
@@ -697,23 +714,37 @@ class MediaIndexingWorker @AssistedInject constructor(
                 }
             }
 
-            // 2. Merge unnamed pairs if centroid >= 0.62 and both >= 2 members
-            val survivingUnnamed = dao.getClusters().filter { it.displayName.isNullOrBlank() && it.memberCount >= 2 }
-            for (i in survivingUnnamed.indices) {
-                val a = survivingUnnamed[i]
-                val aCentroid = VectorMath.bytesToFloatArray(a.centroid) ?: continue
-                for (j in i + 1 until survivingUnnamed.size) {
-                    val b = survivingUnnamed[j]
-                    val bCentroid = VectorMath.bytesToFloatArray(b.centroid) ?: continue
-                    val sim = VectorMath.cosineSimilarity(aCentroid, bCentroid)
-                    if (sim >= 0.62f) {
-                        val newCount = a.memberCount + b.memberCount
-                        val mixed = FloatArray(aCentroid.size) { k ->
-                            (aCentroid[k] * a.memberCount + bCentroid[k] * b.memberCount) / newCount
+            // 2. Global graph-based reclustering on remaining unnamed clusters
+            val refreshedClusters = dao.getClusters()
+            val exemplarsMap = refreshedClusters.associate { c ->
+                c.id to dao.getExemplarsForCluster(c.id).mapNotNull { VectorMath.bytesToFloatArray(it.embedding) }
+            }
+            val candidates = refreshedClusters.mapNotNull { cluster ->
+                val centroid = VectorMath.bytesToFloatArray(cluster.centroid) ?: return@mapNotNull null
+                ClusterCandidate(
+                    id = cluster.id,
+                    displayName = cluster.displayName,
+                    centroid = centroid,
+                    memberEmbeddings = exemplarsMap[cluster.id] ?: emptyList(),
+                    memberCount = cluster.memberCount
+                )
+            }
+            val merges = faces.globalRecluster(candidates, exemplarsMap)
+            for ((loserId, winnerId) in merges) {
+                val loser = dao.getCluster(loserId)
+                val winner = dao.getCluster(winnerId)
+                if (loser != null && winner != null) {
+                    val lCentroid = VectorMath.bytesToFloatArray(loser.centroid)
+                    val wCentroid = VectorMath.bytesToFloatArray(winner.centroid)
+                    val newCount = winner.memberCount + loser.memberCount
+                    val mergedCentroid = if (lCentroid != null && wCentroid != null) {
+                        val mixed = FloatArray(wCentroid.size) { i ->
+                            (wCentroid[i] * winner.memberCount + lCentroid[i] * loser.memberCount) / newCount
                         }
                         VectorMath.l2NormalizeInPlace(mixed)
-                        dao.mergeClusters(b.id, a.id, VectorMath.floatArrayToBytes(mixed), newCount)
-                    }
+                        VectorMath.floatArrayToBytes(mixed)
+                    } else winner.centroid
+                    dao.mergeClusters(loserId, winnerId, mergedCentroid, newCount)
                 }
             }
         } catch (e: Exception) {

@@ -3,8 +3,10 @@ package com.smartgallery.app.domain.duplicates
 import android.graphics.Bitmap
 import com.smartgallery.app.core.database.util.VectorMath
 import com.smartgallery.app.core.model.MediaItem
+import java.security.MessageDigest
 import java.util.Locale
 import kotlin.math.abs
+import kotlin.math.max
 
 enum class DuplicateLevel {
     EXACT,
@@ -24,12 +26,6 @@ data class DuplicateGroup(
 
 object DuplicateDetector {
 
-    /**
-     * Compute 64-bit difference hash (dHash) from a bitmap:
-     * 1. Scale bitmap to 9x8.
-     * 2. Compare adjacent horizontal pixel luminances.
-     * 3. 8 rows * 8 comparisons = 64 bits.
-     */
     fun computeDHash(bitmap: Bitmap): Long {
         val width = 9
         val height = 8
@@ -56,6 +52,12 @@ object DuplicateDetector {
         return hash
     }
 
+    fun computeSha256(bytes: ByteArray): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        val hashBytes = digest.digest(bytes)
+        return hashBytes.joinToString("") { "%02x".format(it) }
+    }
+
     fun hammingDistance(hash1: Long, hash2: Long): Int {
         return java.lang.Long.bitCount(hash1 xor hash2)
     }
@@ -73,56 +75,74 @@ object DuplicateDetector {
         hashA: Long?,
         hashB: Long?,
         embA: FloatArray?,
-        embB: FloatArray?
+        embB: FloatArray?,
+        sha256A: String? = null,
+        sha256B: String? = null
     ): DuplicateLevel {
-        // Level 1: Exact byte size and dimensions
-        val isExact = itemA.sizeBytes > 0 && itemA.sizeBytes == itemB.sizeBytes &&
-                itemA.width > 0 && itemA.width == itemB.width && itemA.height == itemB.height
-        if (isExact) return DuplicateLevel.EXACT
+        // 1. True Exact Duplicate via cryptographic SHA-256
+        if (!sha256A.isNullOrBlank() && !sha256B.isNullOrBlank()) {
+            return if (sha256A == sha256B) DuplicateLevel.EXACT else DuplicateLevel.NONE
+        }
 
         val isDocA = isDocumentOrReceipt(itemA)
         val isDocB = isDocumentOrReceipt(itemB)
+        val hamming = if (hashA != null && hashB != null) hammingDistance(hashA, hashB) else Int.MAX_VALUE
 
-        // Level 4: Document-Aware Verification
+        // 2. Level 4: Structured Field-Aware Document Verification
         // If either item is a document, bank transfer, invoice, or receipt:
         // Never merge based on CLIP or dHash alone if transaction details / OCR tokens differ!
         if (isDocA || isDocB) {
-            val textA = normalizeDocText(itemA.ocrText)
-            val textB = normalizeDocText(itemB.ocrText)
+            val rawA = itemA.ocrText
+            val rawB = itemB.ocrText
 
-            if (textA.isBlank() || textB.isBlank()) {
-                // If OCR is missing on one document, require exact match
-                return DuplicateLevel.NONE
+            if (rawA.isBlank() || rawB.isBlank()) {
+                // If OCR is missing on a document, require exact perceptual match (hamming == 0)
+                return if (hamming == 0 && itemA.sizeBytes == itemB.sizeBytes) DuplicateLevel.DOCUMENT else DuplicateLevel.NONE
             }
 
-            val digitsA = extractNumericTokens(textA)
-            val digitsB = extractNumericTokens(textB)
-
-            // If both documents have transaction numbers/amounts, they must be identical
-            if (digitsA.isNotEmpty() && digitsB.isNotEmpty() && digitsA != digitsB) {
-                return DuplicateLevel.NONE // Same template, different transaction!
+            val refsA = extractReferenceNumbers(rawA)
+            val refsB = extractReferenceNumbers(rawB)
+            if (refsA.isNotEmpty() && refsB.isNotEmpty() && refsA != refsB) {
+                return DuplicateLevel.NONE // Different reference number = DIFFERENT TRANSACTION
             }
 
+            val amountsA = extractNormalizedAmounts(rawA)
+            val amountsB = extractNormalizedAmounts(rawB)
+            if (amountsA.isNotEmpty() && amountsB.isNotEmpty() && amountsA != amountsB) {
+                return DuplicateLevel.NONE // Different transaction amount = DIFFERENT TRANSACTION
+            }
+
+            val textA = normalizeDocText(rawA)
+            val textB = normalizeDocText(rawB)
             val jaccard = wordJaccardSimilarity(textA, textB)
-            if (jaccard >= 0.85f) {
+            if (jaccard >= 0.70f || (jaccard >= 0.50f && hamming <= 4)) {
                 return DuplicateLevel.DOCUMENT
             }
 
             return DuplicateLevel.NONE
         }
 
-        // Non-document visual media comparison:
-        val hamming = if (hashA != null && hashB != null) hammingDistance(hashA, hashB) else Int.MAX_VALUE
+        // 3. Fallback exact check for non-documents
+        val isExactFallback = itemA.sizeBytes > 0 && itemA.sizeBytes == itemB.sizeBytes &&
+                itemA.width > 0 && itemA.width == itemB.width &&
+                itemA.height > 0 && itemA.height == itemB.height &&
+                hamming == 0
+
+        if (isExactFallback) {
+            return DuplicateLevel.EXACT
+        }
+
+        // 4. Non-document visual media comparison:
         val clipCos = if (embA != null && embB != null && embA.isNotEmpty() && embB.isNotEmpty()) {
             VectorMath.cosineSimilarity(embA, embB)
         } else 0f
 
         val timeDiffMs = abs(itemA.dateTakenEpochMs - itemB.dateTakenEpochMs)
-        val isBurst = timeDiffMs <= 2000L
+        val isBurst = timeDiffMs <= 2500L
 
         return when {
             hamming <= 4 -> DuplicateLevel.DHASH
-            isBurst && (hamming <= 10 || clipCos >= 0.88f) -> DuplicateLevel.BURST
+            isBurst && (hamming <= 8 || clipCos >= 0.88f) -> DuplicateLevel.BURST
             clipCos >= 0.93f && hamming <= 12 -> DuplicateLevel.CLIP
             hamming <= 8 && clipCos >= 0.85f -> DuplicateLevel.DHASH
             else -> DuplicateLevel.NONE
@@ -142,8 +162,18 @@ object DuplicateDetector {
         return text.lowercase(Locale.US).replace(Regex("[^a-z0-9\\s]"), " ").replace(Regex("\\s+"), " ").trim()
     }
 
-    private fun extractNumericTokens(text: String): Set<String> {
-        return Regex("""\b\d{2,}\b""").findAll(text).map { it.value }.toSet()
+    private fun extractReferenceNumbers(text: String): Set<String> {
+        val regex = Regex("""(?i)\b(?:ref|reference|referenz|transaction\s*id|tracking\s*no|receipt\s*no)[:\s#]*([a-z0-9\-_]{3,30})\b""")
+        return regex.findAll(text).map { it.groupValues[1].replace("-", "").replace("_", "").trim().lowercase(Locale.US) }.toSet()
+    }
+
+    private fun extractNormalizedAmounts(text: String): Set<String> {
+        val regex = Regex("""(?i)(?:chf|eur|usd|gbp|\$|€|£|irr|toman)\s*([\d',.]+)|([\d',.]+)\s*(?:chf|eur|usd|gbp|\$|€|£|irr|toman)""")
+        return regex.findAll(text).mapNotNull { match ->
+            val raw = (match.groupValues[1].ifEmpty { match.groupValues[2] })
+            val clean = raw.replace("'", "").replace(",", "").trim()
+            if (clean.toDoubleOrNull() != null) clean else null
+        }.toSet()
     }
 
     private fun wordJaccardSimilarity(textA: String, textB: String): Float {
@@ -156,76 +186,76 @@ object DuplicateDetector {
     }
 
     /**
-     * Group items into duplicate clusters using Union-Find.
+     * Group items into duplicate clusters using Pairwise Verified Cliques.
+     * Prevents false transitive merges (A ≈ B and B ≈ C when A ≠ C).
      */
     fun findDuplicateGroups(
         items: List<MediaItem>,
         dhashes: Map<Long, Long>,
-        embeddings: Map<Long, FloatArray>
+        embeddings: Map<Long, FloatArray>,
+        sha256Map: Map<Long, String> = emptyMap()
     ): List<DuplicateGroup> {
         val n = items.size
         if (n < 2) return emptyList()
 
-        val parent = IntArray(n) { it }
-        val pairLevels = mutableMapOf<Pair<Int, Int>, DuplicateLevel>()
+        val groups = mutableListOf<MutableList<MediaItem>>()
+        val groupLevels = mutableListOf<DuplicateLevel>()
 
-        fun find(i: Int): Int {
-            var root = i
-            while (root != parent[root]) root = parent[root]
-            var curr = i
-            while (curr != root) {
-                val next = parent[curr]
-                parent[curr] = root
-                curr = next
-            }
-            return root
-        }
+        for (item in items) {
+            val hashA = dhashes[item.id]
+            val embA = embeddings[item.id]
+            val shaA = sha256Map[item.id]
 
-        fun union(i: Int, j: Int, level: DuplicateLevel) {
-            val rootI = find(i)
-            val rootJ = find(j)
-            if (rootI != rootJ) {
-                parent[rootI] = rootJ
-                pairLevels[rootI to rootJ] = level
-            }
-        }
+            var assigned = false
+            for (gIdx in groups.indices) {
+                val group = groups[gIdx]
+                // Pairwise verification against primary item and all members
+                var isCompatibleWithAll = true
+                var bestPairLevel = DuplicateLevel.NONE
 
-        for (i in 0 until n) {
-            val itemA = items[i]
-            val hashA = dhashes[itemA.id]
-            val embA = embeddings[itemA.id]
+                for (member in group) {
+                    val hashB = dhashes[member.id]
+                    val embB = embeddings[member.id]
+                    val shaB = sha256Map[member.id]
+                    val pairLevel = evaluateDuplicatePair(item, member, hashA, hashB, embA, embB, shaA, shaB)
+                    if (pairLevel == DuplicateLevel.NONE) {
+                        isCompatibleWithAll = false
+                        break
+                    }
+                    if (bestPairLevel == DuplicateLevel.NONE || pairLevel.ordinal < bestPairLevel.ordinal) {
+                        bestPairLevel = pairLevel
+                    }
+                }
 
-            for (j in i + 1 until n) {
-                val itemB = items[j]
-                val hashB = dhashes[itemB.id]
-                val embB = embeddings[itemB.id]
-
-                val level = evaluateDuplicatePair(itemA, itemB, hashA, hashB, embA, embB)
-                if (level != DuplicateLevel.NONE) {
-                    union(i, j, level)
+                if (isCompatibleWithAll) {
+                    group.add(item)
+                    if (bestPairLevel.ordinal < groupLevels[gIdx].ordinal) {
+                        groupLevels[gIdx] = bestPairLevel
+                    }
+                    assigned = true
+                    break
                 }
             }
+
+            if (!assigned) {
+                groups.add(mutableListOf(item))
+                groupLevels.add(DuplicateLevel.NONE)
+            }
         }
 
-        val groupsMap = mutableMapOf<Int, MutableList<MediaItem>>()
-        for (i in 0 until n) {
-            val root = find(i)
-            groupsMap.getOrPut(root) { mutableListOf() }.add(items[i])
-        }
-
-        return groupsMap.values.filter { it.size >= 2 }.map { groupMembers ->
-            // Sort by file size descending, then resolution descending, then id
-            val sorted = groupMembers.sortedWith(
-                compareByDescending<MediaItem> { it.sizeBytes }
-                    .thenByDescending { it.width * it.height }
-                    .thenBy { it.id }
-            )
-            DuplicateGroup(
-                primaryId = sorted.first().id,
-                memberIds = sorted.map { it.id },
-                items = sorted,
-                level = DuplicateLevel.DHASH
-            )
+        return groups.mapIndexedNotNull { index, memberItems ->
+            if (memberItems.size >= 2) {
+                val sorted = memberItems.sortedWith(
+                    compareByDescending<MediaItem> { it.width * it.height }
+                        .thenByDescending { it.sizeBytes }
+                )
+                DuplicateGroup(
+                    primaryId = sorted.first().id,
+                    memberIds = sorted.map { it.id },
+                    items = sorted,
+                    level = groupLevels[index]
+                )
+            } else null
         }
     }
 }

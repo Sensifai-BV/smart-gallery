@@ -19,7 +19,8 @@ import kotlin.math.sqrt
 
 data class FaceCrop(
     val face: DetectedFace,
-    val embedding: FloatArray
+    val embedding: FloatArray,
+    val isProfile: Boolean = false
 )
 
 data class ClusterCandidate(
@@ -81,11 +82,20 @@ class FaceRecognitionEngine {
             for (box in boxes) {
                 var crop: Bitmap? = null
                 try {
+                    val lm = box.landmarks
+                    val isProfile = if (lm != null && lm.size >= 10) {
+                        val leftEyeDist = abs(lm[4] - lm[0])
+                        val rightEyeDist = abs(lm[2] - lm[4])
+                        val minD = min(leftEyeDist, rightEyeDist)
+                        val maxD = max(leftEyeDist, rightEyeDist)
+                        (minD <= 1e-3f) || (maxD / max(minD, 1e-3f) >= 2.0f)
+                    } else false
+
                     crop = alignFace(software, box) ?: cropFace(software, box)
                     if (crop == null) continue
                     val embedding = embedFace(crop)
                     if (embedding.isNotEmpty() && embedding.size == 512) {
-                        crops += FaceCrop(box.copy(embedding = embedding), embedding)
+                        crops += FaceCrop(box.copy(embedding = embedding), embedding, isProfile)
                     }
                 } catch (e: Exception) {
                     Log.w(TAG, "Face crop/embed failed for face at [${box.left}, ${box.top}]", e)
@@ -104,11 +114,9 @@ class FaceRecognitionEngine {
     }
 
     /**
-     * Multi-exemplar identity matching:
-     * 1. Named clusters (max exemplar or centroid similarity >= 0.46) -> join
-     * 2. Unnamed clusters (max exemplar or centroid similarity >= 0.52) -> join
-     * 3. Profile faces require higher evidence (>= 0.58)
-     * 4. Else new cluster candidate
+     * Margin-aware and Consistency-checked Multi-Exemplar Identity Matching:
+     * Evaluates centroid similarity, max exemplar similarity, and top-3 exemplar mean similarity.
+     * Enforces a dynamic margin between the best and second-best candidate to prevent false merges.
      */
     @Synchronized
     fun matchCluster(
@@ -120,56 +128,102 @@ class FaceRecognitionEngine {
             return AssignmentResult(clusterId = null, cosine = 0f, isNamed = false, isNew = true)
         }
 
-        val namedClusters = existingClusters.filter { !it.displayName.isNullOrBlank() }
-        val unnamedClusters = existingClusters.filter { it.displayName.isNullOrBlank() }
+        data class ScoredCandidate(val cluster: ClusterCandidate, val score: Float)
+
+        fun scoreCandidate(c: ClusterCandidate): ScoredCandidate {
+            val centroidSim = VectorMath.cosineSimilarity(embedding, c.centroid)
+            val exemplarSims = c.memberEmbeddings.take(16).map { VectorMath.cosineSimilarity(embedding, it) }
+            val maxExemplar = exemplarSims.maxOrNull() ?: centroidSim
+            val top3 = (exemplarSims + centroidSim).sortedDescending().take(3)
+            val meanTop3 = top3.sum() / top3.size
+            val robustScore = max(centroidSim, maxExemplar * 0.70f + meanTop3 * 0.30f)
+            return ScoredCandidate(c, robustScore)
+        }
+
+        val namedCandidates = existingClusters.filter { !it.displayName.isNullOrBlank() }.map(::scoreCandidate)
+        val unnamedCandidates = existingClusters.filter { it.displayName.isNullOrBlank() }.map(::scoreCandidate)
 
         val namedThreshold = if (isProfile) 0.55f else 0.46f
         val unnamedThreshold = if (isProfile) 0.58f else 0.52f
 
-        // 1. Check named clusters (against centroid and up to 16 exemplars)
-        var bestNamedId: Long? = null
-        var bestNamedCos = namedThreshold
-        for (c in namedClusters) {
-            val centroidSim = VectorMath.cosineSimilarity(embedding, c.centroid)
-            if (centroidSim > bestNamedCos) {
-                bestNamedCos = centroidSim
-                bestNamedId = c.id
+        // 1. Check named clusters with margin protection
+        val bestNamed = namedCandidates.maxByOrNull { it.score }
+        if (bestNamed != null && bestNamed.score >= namedThreshold) {
+            val secondBestNamed = namedCandidates.filter { it.cluster.id != bestNamed.cluster.id }.maxOfOrNull { it.score } ?: 0f
+            val margin = bestNamed.score - secondBestNamed
+            if (namedCandidates.size == 1 || margin >= 0.04f || secondBestNamed < 0.38f) {
+                return AssignmentResult(clusterId = bestNamed.cluster.id, cosine = bestNamed.score, isNamed = true, isNew = false)
             }
-            for (memberEmb in c.memberEmbeddings.take(16)) {
-                val memberSim = VectorMath.cosineSimilarity(embedding, memberEmb)
-                if (memberSim > bestNamedCos) {
-                    bestNamedCos = memberSim
-                    bestNamedId = c.id
-                }
-            }
-        }
-        if (bestNamedId != null) {
-            return AssignmentResult(clusterId = bestNamedId, cosine = bestNamedCos, isNamed = true, isNew = false)
         }
 
-        // 2. Check unnamed clusters
-        var bestUnnamedId: Long? = null
-        var bestUnnamedCos = unnamedThreshold
-        for (c in unnamedClusters) {
-            val centroidSim = VectorMath.cosineSimilarity(embedding, c.centroid)
-            if (centroidSim > bestUnnamedCos) {
-                bestUnnamedCos = centroidSim
-                bestUnnamedId = c.id
+        // 2. Check unnamed clusters with margin protection
+        val bestUnnamed = unnamedCandidates.maxByOrNull { it.score }
+        if (bestUnnamed != null && bestUnnamed.score >= unnamedThreshold) {
+            val secondBestUnnamed = unnamedCandidates.filter { it.cluster.id != bestUnnamed.cluster.id }.maxOfOrNull { it.score } ?: 0f
+            val margin = bestUnnamed.score - secondBestUnnamed
+            if (unnamedCandidates.size == 1 || margin >= 0.05f || secondBestUnnamed < 0.40f) {
+                return AssignmentResult(clusterId = bestUnnamed.cluster.id, cosine = bestUnnamed.score, isNamed = false, isNew = false)
             }
-            for (memberEmb in c.memberEmbeddings.take(16)) {
-                val memberSim = VectorMath.cosineSimilarity(embedding, memberEmb)
-                if (memberSim > bestUnnamedCos) {
-                    bestUnnamedCos = memberSim
-                    bestUnnamedId = c.id
-                }
-            }
-        }
-        if (bestUnnamedId != null) {
-            return AssignmentResult(clusterId = bestUnnamedId, cosine = bestUnnamedCos, isNamed = false, isNew = false)
         }
 
         // 3. New cluster candidate
         return AssignmentResult(clusterId = null, cosine = 0f, isNamed = false, isNew = true)
+    }
+
+    /**
+     * Global Graph-Based Cluster Refinement (Section 7):
+     * Periodically merges fragmented unnamed clusters that form strongly connected
+     * communities in exemplar similarity space without false merges.
+     */
+    fun globalRecluster(
+        clusters: List<ClusterCandidate>,
+        exemplarsMap: Map<Long, List<FloatArray>>
+    ): List<Pair<Long, Long>> {
+        val unnamed = clusters.filter { it.displayName.isNullOrBlank() }
+        if (unnamed.size < 2) return emptyList()
+
+        val merges = mutableListOf<Pair<Long, Long>>()
+        val parent = mutableMapOf<Long, Long>()
+
+        fun findRoot(id: Long): Long {
+            var cur = id
+            while (parent.containsKey(cur)) {
+                cur = parent[cur]!!
+            }
+            return cur
+        }
+
+        for (i in 0 until unnamed.size) {
+            val cA = unnamed[i]
+            val rootA = findRoot(cA.id)
+            for (j in i + 1 until unnamed.size) {
+                val cB = unnamed[j]
+                val rootB = findRoot(cB.id)
+                if (rootA == rootB) continue
+
+                val centroidSim = VectorMath.cosineSimilarity(cA.centroid, cB.centroid)
+                val exA = exemplarsMap[cA.id] ?: cA.memberEmbeddings
+                val exB = exemplarsMap[cB.id] ?: cB.memberEmbeddings
+
+                var highSimCount = 0
+                var totalPairs = 0
+                for (ea in exA.take(8)) {
+                    for (eb in exB.take(8)) {
+                        totalPairs++
+                        if (VectorMath.cosineSimilarity(ea, eb) >= 0.56f) {
+                            highSimCount++
+                        }
+                    }
+                }
+
+                val pairRatio = if (totalPairs > 0) highSimCount.toFloat() / totalPairs else 0f
+                if (centroidSim >= 0.65f && (pairRatio >= 0.50f || totalPairs == 0)) {
+                    parent[rootB] = rootA
+                    merges.add(Pair(cB.id, rootA))
+                }
+            }
+        }
+        return merges
     }
 
     private fun detectFaces(bitmap: Bitmap): List<DetectedFace> {

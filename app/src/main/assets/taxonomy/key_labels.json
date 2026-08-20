@@ -55,6 +55,34 @@
     "nl": "Kat",
     "zh": "猫"
   },
+  "deer": {
+    "en": "Deer",
+    "de": "Hirsch",
+    "fr": "Cerf",
+    "nl": "Hert",
+    "zh": "鹿"
+  },
+  "fox": {
+    "en": "Fox",
+    "de": "Fuchs",
+    "fr": "Renard",
+    "nl": "Vos",
+    "zh": "狐狸"
+  },
+  "toy": {
+    "en": "Toy & Figurine",
+    "de": "Spielzeug",
+    "fr": "Jouet",
+    "nl": "Speelgoed",
+    "zh": "玩具"
+  },
+  "figurine": {
+    "en": "Figurine",
+    "de": "Figur",
+    "fr": "Figurine",
+    "nl": "Figuurtje",
+    "zh": "手办"
+  },
   "bird": {
     "en": "Bird",
     "de": "Vogel",
