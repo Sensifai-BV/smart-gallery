@@ -1,6 +1,7 @@
 package com.smartgallery.app.core.ai
 
 import android.graphics.Bitmap
+import android.util.Log
 import ai.onnxruntime.OnnxTensor
 import ai.onnxruntime.OrtSession
 import com.smartgallery.app.core.model.DetectedObject
@@ -10,18 +11,33 @@ import kotlin.math.max
 import kotlin.math.min
 
 @Singleton
-class YoloObjectDetector @Inject constructor(
-    private val preprocessor: ImagePreprocessor,
-    private val loader: OnnxModelLoader
-) {
-    private val session: OrtSession? by lazy { loader.createSession(OnnxModelLoader.YOLO11N) }
+class YoloObjectDetector {
+    private val preprocessor: ImagePreprocessor?
+    private val loader: OnnxModelLoader?
+
+    @Inject
+    constructor(
+        preprocessor: ImagePreprocessor,
+        loader: OnnxModelLoader
+    ) {
+        this.preprocessor = preprocessor
+        this.loader = loader
+    }
+
+    constructor() {
+        this.preprocessor = null
+        this.loader = null
+    }
+
+    private val session: OrtSession? by lazy { loader?.createSession(OnnxModelLoader.YOLO11N) }
 
     val isOnnxReady: Boolean get() = session != null
 
     @Synchronized
     fun detect(bitmap: Bitmap): List<DetectedObject> {
+        val prep = preprocessor ?: return emptyList()
         val session = session ?: return emptyList()
-        val software = preprocessor.softwareCopy(bitmap)
+        val software = prep.softwareCopy(bitmap)
         return try {
             runOnnx(session, software)
         } finally {
@@ -29,33 +45,52 @@ class YoloObjectDetector @Inject constructor(
         }
     }
 
+
     private fun runOnnx(session: OrtSession, bitmap: Bitmap): List<DetectedObject> {
-        val inputName = loader.firstInputName(session)
+        val l = loader ?: return emptyList()
+        val p = preprocessor ?: return emptyList()
+        val inputName = l.firstInputName(session)
         val tensorInfo = session.inputInfo[inputName]?.info as? ai.onnxruntime.TensorInfo
         val graphShape = tensorInfo?.shape
         val targetH = if (graphShape != null && graphShape.size >= 4 && graphShape[2] > 0) graphShape[2].toInt() else INPUT
         val targetW = if (graphShape != null && graphShape.size >= 4 && graphShape[3] > 0) graphShape[3].toInt() else INPUT
 
-        val letter = preprocessor.letterbox(bitmap, targetW, targetH)
-        val buffer = preprocessor.toNchwFloatBuffer(
-            bitmap = letter.bitmap,
+        val letter = p.letterbox(bitmap, targetW, targetH)
+        val letterBitmap = letter.bitmap ?: return emptyList()
+        val buffer = p.toNchwFloatBuffer(
+            bitmap = letterBitmap,
             mean = ImagePreprocessor.ZERO_MEAN,
             std = ImagePreprocessor.UNIT_STD
         )
         val shape = longArrayOf(1, 3, targetH.toLong(), targetW.toLong())
         val detections = ArrayList<DetectedObject>()
-        OnnxTensor.createTensor(loader.environment, buffer, shape).use { tensor ->
+        OnnxTensor.createTensor(l.environment, buffer, shape).use { tensor ->
             val inputs = mapOf(inputName to tensor)
             session.run(inputs).use { result ->
+
                 val value = result.get(0).value
+                val outShape = when (value) {
+                    is Array<*> -> {
+                        val first = value.firstOrNull()
+                        when (first) {
+                            is Array<*> -> "1x${first.size}x${(first[0] as? FloatArray)?.size ?: 0}"
+                            is FloatArray -> "${value.size}x${first.size}"
+                            else -> "array[${value.size}]"
+                        }
+                    }
+                    is FloatArray -> "flat[${value.size}]"
+                    else -> "unknown"
+                }
+                Log.i("Yolo", "Yolo I in=1x3x${targetH}x${targetW} out=$outShape")
                 parseYoloOutput(value, letter, bitmap.width, bitmap.height, detections)
             }
         }
-        if (letter.bitmap !== bitmap) letter.bitmap.recycle()
+
+        if (letterBitmap !== bitmap) letterBitmap.recycle()
         return nms(detections, 0.45f)
     }
 
-    private fun parseYoloOutput(
+    fun parseYoloOutput(
         value: Any,
         letter: ImagePreprocessor.Letterboxed,
         srcW: Int,
@@ -287,7 +322,7 @@ class YoloObjectDetector @Inject constructor(
 
     companion object {
         const val INPUT = 640
-        const val SCORE_THRESHOLD = 0.25f
+        const val SCORE_THRESHOLD = 0.20f
         val COCO = arrayOf(
             "person", "bicycle", "car", "motorcycle", "airplane", "bus", "train", "truck", "boat",
             "traffic light", "fire hydrant", "stop sign", "parking meter", "bench", "bird", "cat",

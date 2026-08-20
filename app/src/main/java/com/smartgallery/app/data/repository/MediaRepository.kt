@@ -6,6 +6,7 @@ import com.smartgallery.app.core.model.IndexingProgress
 import com.smartgallery.app.core.model.MediaItem
 import com.smartgallery.app.core.model.SearchFilters
 import com.smartgallery.app.core.model.SearchResult
+import com.smartgallery.app.domain.duplicates.DuplicateGroup
 import kotlinx.coroutines.flow.Flow
 import androidx.paging.PagingData
 
@@ -30,11 +31,17 @@ interface MediaRepository {
     fun observeGroupBuckets(): Flow<List<CategoryBucket>>
     fun observePeopleGroupLabels(): Flow<List<String>>
     fun observeByPeopleGroup(label: String): Flow<List<MediaItem>>
+    fun observeDuplicateGroups(): Flow<List<DuplicateGroup>>
+    fun observeDuplicatesMedia(): Flow<List<MediaItem>>
     suspend fun search(query: String, filters: SearchFilters = SearchFilters()): SearchResult
     suspend fun renamePerson(clusterId: Long, name: String)
+    suspend fun checkPersonNameExists(name: String, excludeClusterId: Long): FaceCluster?
+    suspend fun mergePersonClusters(loserClusterId: Long, winnerClusterId: Long)
     suspend fun dismissCluster(clusterId: Long)
     suspend fun skipCluster(clusterId: Long)
     suspend fun updatePeopleGroupLabel(mediaId: Long, label: String?)
+    suspend fun addTag(mediaId: Long, tagName: String)
+    suspend fun removeTag(mediaId: Long, tagName: String)
     suspend fun startIndexing(force: Boolean = false)
     suspend fun reclassify()
     suspend fun refreshScan()

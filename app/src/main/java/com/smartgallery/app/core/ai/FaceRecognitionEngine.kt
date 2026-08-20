@@ -1,7 +1,11 @@
 package com.smartgallery.app.core.ai
 
 import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Matrix
+import android.graphics.Paint
 import android.graphics.Rect
+import android.util.Log
 import ai.onnxruntime.OnnxTensor
 import ai.onnxruntime.OrtSession
 import com.smartgallery.app.core.database.util.VectorMath
@@ -15,48 +19,124 @@ data class FaceCrop(
     val embedding: FloatArray
 )
 
+data class ClusterCandidate(
+    val id: Long,
+    val displayName: String?,
+    val centroid: FloatArray,
+    val memberEmbeddings: List<FloatArray> = emptyList(),
+    val memberCount: Int = 1
+)
+
+data class AssignmentResult(
+    val clusterId: Long?,
+    val cosine: Float,
+    val isNamed: Boolean,
+    val isNew: Boolean
+)
+
 @Singleton
-class FaceRecognitionEngine @Inject constructor(
-    private val preprocessor: ImagePreprocessor,
-    private val loader: OnnxModelLoader
-) {
-    private val detectorSession: OrtSession? by lazy { loader.createSession(OnnxModelLoader.SCRFD) }
-    private val embedderSession: OrtSession? by lazy { loader.createSession(OnnxModelLoader.MOBILEFACENET) }
+class FaceRecognitionEngine {
+    private val preprocessor: ImagePreprocessor?
+    private val loader: OnnxModelLoader?
+
+    @Inject
+    constructor(
+        preprocessor: ImagePreprocessor,
+        loader: OnnxModelLoader
+    ) {
+        this.preprocessor = preprocessor
+        this.loader = loader
+    }
+
+    constructor() {
+        this.preprocessor = null
+        this.loader = null
+    }
+
+    private val detectorSession: OrtSession? by lazy { loader?.createSession(OnnxModelLoader.SCRFD) }
+    private val embedderSession: OrtSession? by lazy { loader?.createSession(OnnxModelLoader.MOBILEFACENET) }
 
     val isOnnxReady: Boolean get() = detectorSession != null && embedderSession != null
 
     @Synchronized
     fun analyze(bitmap: Bitmap): List<FaceCrop> {
-        val software = preprocessor.softwareCopy(bitmap)
+        val prep = preprocessor ?: return emptyList()
+        val software = prep.softwareCopy(bitmap)
         val boxes = detectFaces(software)
         if (boxes.isEmpty()) return emptyList()
         val crops = ArrayList<FaceCrop>(boxes.size)
         for (box in boxes) {
-            val crop = cropFace(software, box) ?: continue
+            val crop = alignFace(software, box) ?: cropFace(software, box) ?: continue
             val embedding = embedFace(crop)
             if (crop !== software) crop.recycle()
-            crops += FaceCrop(box.copy(embedding = embedding), embedding)
+            if (embedding.isNotEmpty() && embedding.size == 512) {
+                crops += FaceCrop(box.copy(embedding = embedding), embedding)
+            }
         }
         return crops
     }
 
-    fun assignClusters(
-        embeddings: List<FloatArray>,
-        existingCentroids: List<Pair<Long, FloatArray>>,
-        threshold: Float = MATCH_THRESHOLD
-    ): List<Long?> {
-        return embeddings.map { embedding ->
-            var bestId: Long? = null
-            var bestSim = threshold
-            for ((id, centroid) in existingCentroids) {
-                val sim = VectorMath.cosineSimilarity(embedding, centroid)
-                if (sim > bestSim) {
-                    bestSim = sim
-                    bestId = id
+    /**
+     * Serial matching order (Section 7):
+     * 1. Named centroids cos >= 0.42 -> join
+     * 2. Up to 8 members of named clusters cos >= 0.48 -> join
+     * 3. Unnamed centroids cos >= 0.50 -> join
+     * 4. Else new unnamed cluster (clusterId = null, caller will insert new cluster)
+     */
+    @Synchronized
+    fun matchCluster(
+        embedding: FloatArray,
+        existingClusters: List<ClusterCandidate>
+    ): AssignmentResult {
+        val namedClusters = existingClusters.filter { !it.displayName.isNullOrBlank() }
+        val unnamedClusters = existingClusters.filter { it.displayName.isNullOrBlank() }
+
+        // 1. Check named centroids cos >= 0.42
+        var bestNamedId: Long? = null
+        var bestNamedCos = 0.42f
+        for (c in namedClusters) {
+            val sim = VectorMath.cosineSimilarity(embedding, c.centroid)
+            if (sim > bestNamedCos) {
+                bestNamedCos = sim
+                bestNamedId = c.id
+            }
+        }
+        if (bestNamedId != null) {
+            return AssignmentResult(clusterId = bestNamedId, cosine = bestNamedCos, isNamed = true, isNew = false)
+        }
+
+        // 2. Check up to 8 members of named clusters cos >= 0.48
+        var bestMemberId: Long? = null
+        var bestMemberCos = 0.48f
+        for (c in namedClusters) {
+            for (memberEmb in c.memberEmbeddings.take(8)) {
+                val sim = VectorMath.cosineSimilarity(embedding, memberEmb)
+                if (sim > bestMemberCos) {
+                    bestMemberCos = sim
+                    bestMemberId = c.id
                 }
             }
-            bestId
         }
+        if (bestMemberId != null) {
+            return AssignmentResult(clusterId = bestMemberId, cosine = bestMemberCos, isNamed = true, isNew = false)
+        }
+
+        // 3. Check unnamed centroids cos >= 0.50
+        var bestUnnamedId: Long? = null
+        var bestUnnamedCos = 0.50f
+        for (c in unnamedClusters) {
+            val sim = VectorMath.cosineSimilarity(embedding, c.centroid)
+            if (sim > bestUnnamedCos) {
+                bestUnnamedCos = sim
+                bestUnnamedId = c.id
+            }
+        }
+        if (bestUnnamedId != null) {
+            return AssignmentResult(clusterId = bestUnnamedId, cosine = bestUnnamedCos, isNamed = false, isNew = false)
+        }
+
+        // 4. New cluster
+        return AssignmentResult(clusterId = null, cosine = 0f, isNamed = false, isNew = true)
     }
 
     private fun detectFaces(bitmap: Bitmap): List<DetectedFace> {
@@ -69,28 +149,32 @@ class FaceRecognitionEngine @Inject constructor(
     }
 
     private fun detectOnnx(session: OrtSession, bitmap: Bitmap): List<DetectedFace> {
-        val inputName = loader.firstInputName(session)
+        val l = loader ?: return emptyList()
+        val p = preprocessor ?: return emptyList()
+        val inputName = l.firstInputName(session)
         val tensorInfo = session.inputInfo[inputName]?.info as? ai.onnxruntime.TensorInfo
         val graphShape = tensorInfo?.shape
-        val targetH = if (graphShape != null && graphShape.size >= 4 && graphShape[2] > 0) graphShape[2].toInt() else 640
-        val targetW = if (graphShape != null && graphShape.size >= 4 && graphShape[3] > 0) graphShape[3].toInt() else 640
+        val targetH = if (graphShape != null && graphShape.size >= 4 && graphShape[2] > 0) graphShape[2].toInt() else DETECT_SIZE
+        val targetW = if (graphShape != null && graphShape.size >= 4 && graphShape[3] > 0) graphShape[3].toInt() else DETECT_SIZE
 
-        val letter = preprocessor.letterbox(bitmap, targetW, targetH)
-        val buffer = preprocessor.toNchwFloatBuffer(
-            bitmap = letter.bitmap,
+        val letter = p.letterbox(bitmap, targetW, targetH)
+        val letterBitmap = letter.bitmap ?: return emptyList()
+        val buffer = p.toNchwFloatBuffer(
+            bitmap = letterBitmap,
             mean = floatArrayOf(127.5f / 255f, 127.5f / 255f, 127.5f / 255f),
             std = floatArrayOf(128f / 255f, 128f / 255f, 128f / 255f)
         )
         val shape = longArrayOf(1, 3, targetH.toLong(), targetW.toLong())
         val faces = ArrayList<DetectedFace>()
-        OnnxTensor.createTensor(loader.environment, buffer, shape).use { tensor ->
+        OnnxTensor.createTensor(l.environment, buffer, shape).use { tensor ->
             val inputs = mapOf(inputName to tensor)
             session.run(inputs).use { result ->
                 parseScrfdOutputs(result, letter, bitmap.width, bitmap.height, targetW, targetH, faces)
             }
         }
-        if (letter.bitmap !== bitmap) letter.bitmap.recycle()
+        if (letterBitmap !== bitmap) letterBitmap.recycle()
         return nmsFaces(faces, 0.45f)
+
     }
 
     private fun parseScrfdOutputs(
@@ -127,6 +211,7 @@ class FaceRecognitionEngine @Inject constructor(
 
             val scoreArray = outputs.find { it.size == count && it.firstOrNull()?.size == 1 } ?: continue
             val bboxArray = outputs.find { it.size == count && it.firstOrNull()?.size == 4 } ?: continue
+            val kpsArray = outputs.find { it.size == count && it.firstOrNull()?.size == 10 }
 
             for (i in 0 until count) {
                 val score = scoreArray[i][0]
@@ -155,6 +240,17 @@ class FaceRecognitionEngine @Inject constructor(
 
                 if (right - left < 0.02f || bottom - top < 0.02f) continue
 
+                val landmarks = if (kpsArray != null) {
+                    val lm = FloatArray(10)
+                    for (k in 0 until 5) {
+                        val kpx = cx + kpsArray[i][k * 2] * s
+                        val kpy = cy + kpsArray[i][k * 2 + 1] * s
+                        lm[k * 2] = ((kpx - letter.padX) / letter.scale)
+                        lm[k * 2 + 1] = ((kpy - letter.padY) / letter.scale)
+                    }
+                    lm
+                } else null
+
                 out += DetectedFace(
                     clusterId = null,
                     displayName = null,
@@ -162,7 +258,8 @@ class FaceRecognitionEngine @Inject constructor(
                     left = left,
                     top = top,
                     right = right,
-                    bottom = bottom
+                    bottom = bottom,
+                    landmarks = landmarks
                 )
             }
         }
@@ -195,6 +292,69 @@ class FaceRecognitionEngine @Inject constructor(
         return selected
     }
 
+    /**
+     * InsightFace / ArcFace 5-point similarity transformation alignment (Section C.2)
+     * Maps the 5 SCRFD facial landmarks (left eye, right eye, nose, left mouth, right mouth)
+     * to the canonical 112x112 template using a closed-form least-squares similarity matrix.
+     */
+    private fun alignFace(bitmap: Bitmap, face: DetectedFace): Bitmap? {
+        val lm = face.landmarks ?: return null
+        if (lm.size < 10) return null
+
+        var srcMeanX = 0f
+        var srcMeanY = 0f
+        var dstMeanX = 0f
+        var dstMeanY = 0f
+
+        for (i in 0 until 5) {
+            srcMeanX += lm[i * 2]
+            srcMeanY += lm[i * 2 + 1]
+            dstMeanX += ARCFACE_REF_POINTS[i * 2]
+            dstMeanY += ARCFACE_REF_POINTS[i * 2 + 1]
+        }
+        srcMeanX /= 5f
+        srcMeanY /= 5f
+        dstMeanX /= 5f
+        dstMeanY /= 5f
+
+        var sxx = 0f
+        var numA = 0f
+        var numB = 0f
+
+        for (i in 0 until 5) {
+            val srcX = lm[i * 2] - srcMeanX
+            val srcY = lm[i * 2 + 1] - srcMeanY
+            val dstX = ARCFACE_REF_POINTS[i * 2] - dstMeanX
+            val dstY = ARCFACE_REF_POINTS[i * 2 + 1] - dstMeanY
+
+            sxx += (srcX * srcX + srcY * srcY)
+            numA += (srcX * dstX + srcY * dstY)
+            numB += (srcX * dstY - srcY * dstX)
+        }
+
+        if (sxx <= 0.0001f) return null
+
+        val a = numA / sxx
+        val b = numB / sxx
+        val tx = dstMeanX - (a * srcMeanX - b * srcMeanY)
+        val ty = dstMeanY - (b * srcMeanX + a * srcMeanY)
+
+        val matrix = Matrix()
+        matrix.setValues(
+            floatArrayOf(
+                a, -b, tx,
+                b, a, ty,
+                0f, 0f, 1f
+            )
+        )
+
+        val aligned = Bitmap.createBitmap(FACE_SIZE, FACE_SIZE, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(aligned)
+        val paint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
+        canvas.drawBitmap(bitmap, matrix, paint)
+        return aligned
+    }
+
     private fun cropFace(bitmap: Bitmap, face: DetectedFace): Bitmap? {
         val left = (face.left * bitmap.width).toInt().coerceIn(0, bitmap.width - 1)
         val top = (face.top * bitmap.height).toInt().coerceIn(0, bitmap.height - 1)
@@ -217,36 +377,48 @@ class FaceRecognitionEngine @Inject constructor(
     }
 
     private fun embedFace(face: Bitmap): FloatArray {
-        val session = embedderSession
-        return if (session != null) {
-            val buffer = preprocessor.toNchwFloatBuffer(
-                bitmap = face,
-                mean = floatArrayOf(0.5f, 0.5f, 0.5f),
-                std = floatArrayOf(0.5f, 0.5f, 0.5f)
-            )
-            val shape = longArrayOf(1, 3, FACE_SIZE.toLong(), FACE_SIZE.toLong())
-            OnnxTensor.createTensor(loader.environment, buffer, shape).use { tensor ->
-                val inputs = mapOf(loader.firstInputName(session) to tensor)
-                session.run(inputs).use { result ->
-                    val value = result.get(0).value
-                    val raw = when (value) {
-                        is Array<*> -> value.firstOrNull() as? FloatArray ?: floatArrayOf()
-                        is FloatArray -> value
-                        else -> floatArrayOf()
-                    }
-                    val padded = FloatArray(VectorMath.EMBEDDING_DIM)
-                    System.arraycopy(raw, 0, padded, 0, min(raw.size, padded.size))
-                    VectorMath.l2NormalizeInPlace(padded)
+        val session = embedderSession ?: return FloatArray(0)
+        val l = loader ?: return FloatArray(0)
+        val p = preprocessor ?: return FloatArray(0)
+        val buffer = p.toNchwFloatBuffer(
+            bitmap = face,
+            mean = floatArrayOf(0.5f, 0.5f, 0.5f),
+            std = floatArrayOf(0.5f, 0.5f, 0.5f)
+        )
+        val shape = longArrayOf(1, 3, FACE_SIZE.toLong(), FACE_SIZE.toLong())
+        return OnnxTensor.createTensor(l.environment, buffer, shape).use { tensor ->
+            val inputs = mapOf(l.firstInputName(session) to tensor)
+            session.run(inputs).use { result ->
+                val value = result.get(0).value
+                val raw = when (value) {
+                    is Array<*> -> value.firstOrNull() as? FloatArray ?: floatArrayOf()
+                    is FloatArray -> value
+                    else -> floatArrayOf()
+                }
+                // Do NOT zero-pad short vectors! Return empty if length != 512
+                if (raw.isEmpty() || raw.size != 512) {
+                    FloatArray(0)
+                } else {
+                    val embedding = raw.copyOf()
+                    VectorMath.l2NormalizeInPlace(embedding)
+                    embedding
                 }
             }
-        } else {
-            FloatArray(VectorMath.EMBEDDING_DIM)
         }
     }
 
     companion object {
-        const val DETECT_SIZE = 320
+        const val DETECT_SIZE = 640
         const val FACE_SIZE = 112
         const val MATCH_THRESHOLD = 0.42f
+
+        // Standard ArcFace 112x112 reference landmarks (InsightFace canonical)
+        val ARCFACE_REF_POINTS = floatArrayOf(
+            38.2946f, 51.6963f, // Left eye
+            73.5318f, 51.5014f, // Right eye
+            56.0252f, 71.7366f, // Nose tip
+            41.5493f, 92.3655f, // Left mouth corner
+            70.7299f, 92.2041f  // Right mouth corner
+        )
     }
 }

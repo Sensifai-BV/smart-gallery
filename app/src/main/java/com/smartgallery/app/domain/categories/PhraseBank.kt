@@ -1,6 +1,10 @@
 package com.smartgallery.app.domain.categories
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
 import android.util.Log
 import com.smartgallery.app.core.ai.MobileClipEmbedder
 import com.smartgallery.app.core.database.util.VectorMath
@@ -21,6 +25,8 @@ open class PhraseBank {
     private val embedder: MobileClipEmbedder?
     private var prototypes: Map<String, FloatArray> = emptyMap()
     private val json = Json { ignoreUnknownKeys = true }
+    var isHealthy: Boolean = false
+        private set
 
     @Inject
     constructor(
@@ -36,20 +42,26 @@ open class PhraseBank {
         this.embedder = null
     }
 
-    constructor(prototypes: Map<String, FloatArray>) {
+    constructor(prototypes: Map<String, FloatArray>, isHealthy: Boolean = true) {
         this.context = null
         this.embedder = null
         this.prototypes = prototypes
+        this.isHealthy = isHealthy
     }
 
-    suspend fun initialize() = withContext(Dispatchers.Default) {
+    suspend fun initialize(forceRecompute: Boolean = false) = withContext(Dispatchers.Default) {
         val ctx = context ?: return@withContext
         val embEngine = embedder ?: return@withContext
         val cacheFile = File(ctx.filesDir, "object_prototypes.bin")
         val jsonAsset = "taxonomy/object_phrases.json"
         
         try {
+            if (forceRecompute && cacheFile.exists()) {
+                cacheFile.delete()
+                Log.d(TAG, "Deleted stale prototype cache before reclassify.")
+            }
             val assetBytes = ctx.assets.open(jsonAsset).use { it.readBytes() }
+
             val currentHash = computeHash(assetBytes) xor (0x4F50454E434C4950L xor PROTO_CACHE_VERSION.toLong())
             val jsonMap: Map<String, List<String>> = json.decodeFromString(assetBytes.decodeToString())
             
@@ -71,14 +83,14 @@ open class PhraseBank {
             jsonMap.forEach { (key, _) ->
                 val cleanKey = key.replace("_", " ")
                 val canonicalPrompt = when (key) {
-                    "chat_screenshot" -> "a screenshot of a chat message"
-                    "screenshot" -> "a screenshot of a mobile phone screen"
+                    "chat_screenshot" -> "a photo of a chat screenshot"
+                    "screenshot" -> "a photo of a screenshot"
                     "exam_paper" -> "a photo of an exam paper"
-                    "bank_transfer" -> "a bank transfer receipt"
-                    "id_card" -> "a photo of an identity card"
-                    "selfie" -> "a selfie photo of a person"
-                    "portrait" -> "a portrait photo of a person"
-                    "meme" -> "a funny internet meme image"
+                    "bank_transfer" -> "a photo of a bank transfer"
+                    "id_card" -> "a photo of an id card"
+                    "selfie" -> "a photo of a selfie"
+                    "portrait" -> "a photo of a portrait"
+                    "meme" -> "a photo of a meme"
                     else -> "a photo of a $cleanKey"
                 }
                 val emb = embEngine.embedText(canonicalPrompt)
@@ -99,19 +111,38 @@ open class PhraseBank {
         try {
             val textCat = embEngine.embedText("a photo of a cat")
             val textCake = embEngine.embedText("a photo of a cake")
-            val textDog = embEngine.embedText("a photo of a dog")
-            val normCat = VectorMath.norm(textCat)
-            val normCake = VectorMath.norm(textCake)
-            val cosCatCake = VectorMath.cosineSimilarity(textCat, textCake)
-            val cosCatDog = VectorMath.cosineSimilarity(textCat, textDog)
-            val protoCatCos = prototypes["cat"]?.let { VectorMath.cosineSimilarity(textCat, it) } ?: 0f
+            val textDoc = embEngine.embedText("a photo of a document")
+            
+            // Create a small probe image
+            val probeBitmap = Bitmap.createBitmap(256, 256, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(probeBitmap)
+            canvas.drawColor(Color.LTGRAY)
+            val paint = Paint().apply {
+                color = Color.BLACK
+                textSize = 32f
+            }
+            canvas.drawText("cat", 100f, 100f, paint)
 
-            Log.i(TAG, "CLIP Alignment Probe: ||textCat||=$normCat, ||textCake||=$normCake, " +
-                    "cos(textCat, textCake)=$cosCatCake, cos(textCat, textDog)=$cosCatDog, " +
-                    "cos(textCat, proto[cat])=$protoCatCos, " +
-                    "first8 dims cat=[${textCat.take(8).joinToString { "%.3f".format(it) }}]")
+            val imgEmb = embEngine.embedImage(probeBitmap)
+            val normImg = VectorMath.norm(imgEmb)
+            val normCat = VectorMath.norm(textCat)
+            
+            val cosCat = VectorMath.cosineSimilarity(imgEmb, textCat)
+            val cosCake = VectorMath.cosineSimilarity(imgEmb, textCake)
+            val cosDoc = VectorMath.cosineSimilarity(imgEmb, textDoc)
+
+            // Section 4 Log format:
+            Log.i("ClipProbe", "ClipProbe I ||image||=%.3f ||text(cat)||=%.3f cos(cat)=%.3f cos(cake)=%.3f cos(document)=%.3f".format(
+                normImg, normCat, cosCat, cosCake, cosDoc
+            ))
+
+            isHealthy = (cosCat >= AlbumRules.CLIP_MIN || cosCake >= AlbumRules.CLIP_MIN || cosDoc >= AlbumRules.CLIP_MIN)
+            Log.i(TAG, "CLIP probe healthy=$isHealthy")
+
+            probeBitmap.recycle()
         } catch (e: Exception) {
             Log.w(TAG, "Failed alignment probe", e)
+            isHealthy = false
         }
     }
 
@@ -173,6 +204,6 @@ open class PhraseBank {
 
     companion object {
         private const val TAG = "PhraseBank"
-        const val PROTO_CACHE_VERSION = 2
+        const val PROTO_CACHE_VERSION = 3
     }
 }

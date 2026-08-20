@@ -25,8 +25,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.paging.compose.collectAsLazyPagingItems
 import com.smartgallery.app.R
 import com.smartgallery.app.ui.photos.components.GallerySearchBar
+import com.smartgallery.app.ui.photos.components.MergePeopleDialog
 import com.smartgallery.app.ui.photos.components.PhotoThumbnailItem
 import com.smartgallery.app.ui.photos.components.ProcessingBanner
+import com.smartgallery.app.ui.photos.components.WhoIsThisPersonCard
 import com.smartgallery.app.ui.util.DateHeaders
 
 @Composable
@@ -40,7 +42,7 @@ fun PhotosGridScreen(
     val unnamedCluster by viewModel.unnamedCluster.collectAsStateWithLifecycle()
     val pagedItems = viewModel.pagedMedia.collectAsLazyPagingItems()
     val searchResults by viewModel.searchResults.collectAsStateWithLifecycle(initialValue = emptyList())
-    
+
     val gridState = rememberLazyGridState()
     val context = LocalContext.current
     val columns = 3
@@ -60,7 +62,7 @@ fun PhotosGridScreen(
             suggestions = state.suggestions,
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
         )
-        
+
         ProcessingBanner(
             progress = progress,
             visible = state.bannerVisible,
@@ -68,7 +70,7 @@ fun PhotosGridScreen(
         )
 
         if (!state.isSearching && unnamedCluster != null) {
-            com.smartgallery.app.ui.photos.components.WhoIsThisPersonCard(
+            WhoIsThisPersonCard(
                 cluster = unnamedCluster!!,
                 onSaveName = { name -> viewModel.savePersonName(unnamedCluster!!.id, name) },
                 onSkip = { viewModel.skipPerson(unnamedCluster!!.id) },
@@ -148,6 +150,16 @@ fun PhotosGridScreen(
                 }
             }
         }
+    }
+
+    state.pendingMergePrompt?.let { (_, pair) ->
+        val name = pair.first
+        MergePeopleDialog(
+            name = name,
+            onMerge = viewModel::confirmMerge,
+            onKeepSeparate = viewModel::keepSeparate,
+            onDismiss = viewModel::dismissMergeDialog
+        )
     }
 }
 

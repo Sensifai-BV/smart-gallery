@@ -50,6 +50,7 @@ import com.smartgallery.app.R
 import com.smartgallery.app.core.model.CategoryBucket
 import com.smartgallery.app.core.model.FaceCluster
 import com.smartgallery.app.core.model.MediaItem
+import com.smartgallery.app.ui.photos.components.MergePeopleDialog
 import com.smartgallery.app.ui.photos.components.PhotoThumbnailItem
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -69,7 +70,7 @@ fun CategoriesScreen(
             .padding(contentPadding)
     ) {
         TopAppBar(title = { Text(stringResource(R.string.categories_title)) })
-        
+
         if (state.empty) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Text(
@@ -124,7 +125,7 @@ fun CategoriesScreen(
                         )
                     }
                 }
-                
+
                 if (state.families.isNotEmpty()) {
                     item(span = { GridItemSpan(2) }) {
                         SectionTitle(stringResource(R.string.categories_title))
@@ -137,9 +138,17 @@ fun CategoriesScreen(
                     }
                 }
 
-                if (state.keys.isNotEmpty()) {
+                if (state.duplicates != null || state.keys.isNotEmpty() || state.places.isNotEmpty()) {
                     item(span = { GridItemSpan(2) }) {
                         SectionTitle(stringResource(R.string.albums_keys_section))
+                    }
+                    if (state.duplicates != null) {
+                        item(key = "key_duplicates") {
+                            CategoryCard(
+                                bucket = state.duplicates!!,
+                                onClick = { onOpenCategory(state.duplicates!!.key) }
+                            )
+                        }
                     }
                     items(state.keys, key = { "key_${it.key}" }) { bucket ->
                         CategoryCard(
@@ -167,13 +176,26 @@ fun CategoriesScreen(
             },
             confirmButton = {
                 TextButton(onClick = {
-                    viewModel.rename(target.id, draft)
+                    val trimmed = draft.trim()
+                    if (trimmed.isNotEmpty()) {
+                        viewModel.rename(target.id, trimmed)
+                    }
                     renameTarget = null
                 }) { Text(stringResource(R.string.save)) }
             },
             dismissButton = {
                 TextButton(onClick = { renameTarget = null }) { Text(stringResource(R.string.cancel)) }
             }
+        )
+    }
+
+    state.pendingMergePrompt?.let { (_, pair) ->
+        val name = pair.first
+        MergePeopleDialog(
+            name = name,
+            onMerge = viewModel::confirmMerge,
+            onKeepSeparate = viewModel::keepSeparate,
+            onDismiss = viewModel::dismissMergeDialog
         )
     }
 }
@@ -283,6 +305,7 @@ private fun localizedBucketTitle(bucket: CategoryBucket): String {
         "receipts" -> stringResource(R.string.category_receipts)
         "people" -> stringResource(R.string.category_people)
         "places" -> stringResource(R.string.categories_places)
+        "duplicates" -> stringResource(R.string.album_duplicates)
         else -> bucket.key.replaceFirstChar { it.uppercase() }
     }
 }
@@ -344,7 +367,10 @@ fun PersonBrowserScreen(
             },
             confirmButton = {
                 TextButton(onClick = {
-                    viewModel.rename(draft)
+                    val trimmed = draft.trim()
+                    if (trimmed.isNotEmpty()) {
+                        viewModel.rename(trimmed)
+                    }
                     showRename = false
                 }) { Text(stringResource(R.string.save)) }
             },

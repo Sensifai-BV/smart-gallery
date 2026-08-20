@@ -7,6 +7,7 @@ import androidx.paging.PagingData
 import androidx.paging.cachedIn
 import androidx.paging.insertSeparators
 import androidx.paging.map
+import com.smartgallery.app.core.model.FaceCluster
 import com.smartgallery.app.core.model.IndexingProgress
 import com.smartgallery.app.core.model.MediaItem
 import com.smartgallery.app.core.model.SearchFilters
@@ -45,7 +46,8 @@ data class PhotosUiState(
     val bannerVisible: Boolean = true,
     val recents: List<String> = emptyList(),
     val suggestions: List<SearchSuggestion> = defaultSuggestions(),
-    val resultCount: Int = 0
+    val resultCount: Int = 0,
+    val pendingMergePrompt: Pair<Long, Pair<String, FaceCluster>>? = null // (renamingClusterId, (name, existingCluster))
 )
 
 private fun defaultSuggestions(): List<SearchSuggestion> = listOf(
@@ -65,6 +67,7 @@ class PhotosViewModel @Inject constructor(
     private val query = MutableStateFlow("")
     private val searchActive = MutableStateFlow(false)
     private val bannerVisible = MutableStateFlow(true)
+    private val pendingMergePrompt = MutableStateFlow<Pair<Long, Pair<String, FaceCluster>>?>(null)
 
     val pagedMedia: Flow<PagingData<PagingItem>> = repository.observePagedMedia()
         .map { pagingData ->
@@ -102,13 +105,14 @@ class PhotosViewModel @Inject constructor(
             }
         }
 
-    val unnamedCluster: StateFlow<com.smartgallery.app.core.model.FaceCluster?> = combine(
+    val unnamedCluster: StateFlow<FaceCluster?> = combine(
         repository.observeUnnamedUndismissedClusters(),
         repository.observeSkippedClusterIds(),
         indexingProgress
     ) { unnamedList, skippedIds, progress ->
         if (progress.unlocked) {
-            unnamedList.firstOrNull { it.id !in skippedIds }
+            // Who is this card: memberCount >= 3, not dismissed, not skipped
+            unnamedList.firstOrNull { it.id !in skippedIds && it.memberCount >= 3 }
         } else {
             null
         }
@@ -122,15 +126,17 @@ class PhotosViewModel @Inject constructor(
         query,
         searchActive,
         bannerVisible,
-        preferences.recentSearches
-    ) { q, active, banner, recents ->
+        preferences.recentSearches,
+        pendingMergePrompt
+    ) { q, active, banner, recents, mergePrompt ->
         PhotosUiState(
             query = q,
             searchActive = active,
             isSearching = q.isNotBlank(),
             bannerVisible = banner,
             recents = recents,
-            suggestions = defaultSuggestions()
+            suggestions = defaultSuggestions(),
+            pendingMergePrompt = mergePrompt
         )
     }.stateIn(
         scope = viewModelScope,
@@ -166,7 +172,39 @@ class PhotosViewModel @Inject constructor(
     }
 
     fun savePersonName(clusterId: Long, name: String) {
-        viewModelScope.launch { repository.renamePerson(clusterId, name) }
+        viewModelScope.launch {
+            val trimmed = name.trim()
+            val existing = repository.checkPersonNameExists(trimmed, clusterId)
+            if (existing != null) {
+                pendingMergePrompt.value = clusterId to (trimmed to existing)
+            } else {
+                repository.renamePerson(clusterId, trimmed)
+            }
+        }
+    }
+
+    fun confirmMerge() {
+        val prompt = pendingMergePrompt.value ?: return
+        val clusterId = prompt.first
+        val existingCluster = prompt.second.second
+        viewModelScope.launch {
+            repository.mergePersonClusters(loserClusterId = clusterId, winnerClusterId = existingCluster.id)
+            pendingMergePrompt.value = null
+        }
+    }
+
+    fun keepSeparate() {
+        val prompt = pendingMergePrompt.value ?: return
+        val clusterId = prompt.first
+        val name = prompt.second.first
+        viewModelScope.launch {
+            repository.renamePerson(clusterId, name)
+            pendingMergePrompt.value = null
+        }
+    }
+
+    fun dismissMergeDialog() {
+        pendingMergePrompt.value = null
     }
 
     fun skipPerson(clusterId: Long) {

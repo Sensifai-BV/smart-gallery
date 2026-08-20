@@ -424,6 +424,52 @@ interface MediaDao {
     @Query("SELECT * FROM tags WHERE asset_id = :mediaId")
     suspend fun getTagsForMedia(mediaId: Long): List<TagEntity>
 
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertTag(tag: TagEntity): Long
+
+    @Query("DELETE FROM tags WHERE asset_id = :mediaId AND tag_name = :tagName")
+    suspend fun deleteTag(mediaId: Long, tagName: String)
+
+    @Query("DELETE FROM face_clusters WHERE id = :id")
+    suspend fun deleteCluster(id: Long)
+
+
+    @Query("UPDATE face_observations SET cluster_id = :toClusterId WHERE cluster_id = :fromClusterId")
+    suspend fun reassignObservations(fromClusterId: Long, toClusterId: Long)
+
+    @Query("SELECT * FROM face_clusters WHERE LOWER(TRIM(display_name)) = LOWER(TRIM(:name)) AND id != :excludeId AND dismissed = 0 LIMIT 1")
+    suspend fun findClusterByName(name: String, excludeId: Long): FaceClusterEntity?
+
+    @Query("SELECT * FROM face_clusters WHERE LOWER(TRIM(display_name)) = LOWER(TRIM(:name)) AND dismissed = 0 LIMIT 1")
+    suspend fun findClusterByName(name: String): FaceClusterEntity?
+
+    @Query("SELECT * FROM media WHERE id IN (:ids) ORDER BY date_taken_epoch_ms DESC")
+    fun observeByIds(ids: List<Long>): Flow<List<MediaEntity>>
+
+    @Query("SELECT * FROM media WHERE id IN (:ids)")
+    suspend fun getByIds(ids: List<Long>): List<MediaEntity>
+
+    @Transaction
+    suspend fun mergeClusters(
+        loserId: Long,
+        winnerId: Long,
+        updatedCentroid: ByteArray?,
+        newCount: Int
+    ) {
+        reassignObservations(loserId, winnerId)
+        val winner = getCluster(winnerId)
+        if (winner != null) {
+            updateCluster(
+                winner.copy(
+                    memberCount = newCount,
+                    centroid = updatedCentroid ?: winner.centroid,
+                    updatedAtEpochMs = System.currentTimeMillis()
+                )
+            )
+        }
+        deleteCluster(loserId)
+    }
+
     @Transaction
     suspend fun replaceAuxiliaryData(
         mediaId: Long,
@@ -439,3 +485,4 @@ interface MediaDao {
         if (tags.isNotEmpty()) insertTags(tags)
     }
 }
+

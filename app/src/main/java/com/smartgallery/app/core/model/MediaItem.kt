@@ -57,7 +57,8 @@ data class DetectedFace(
     val top: Float,
     val right: Float,
     val bottom: Float,
-    val embedding: FloatArray? = null
+    val embedding: FloatArray? = null,
+    val landmarks: FloatArray? = null
 ) {
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
@@ -82,6 +83,7 @@ data class DetectedFace(
         return result
     }
 }
+
 
 @Immutable
 data class MediaItem(

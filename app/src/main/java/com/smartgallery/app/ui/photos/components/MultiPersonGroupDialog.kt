@@ -37,8 +37,7 @@ val GROUP_OPTIONS = listOf(
     GroupOption("colleagues", R.string.group_colleagues),
     GroupOption("classmates", R.string.group_classmates),
     GroupOption("couple", R.string.group_couple),
-    GroupOption("team", R.string.group_team),
-    GroupOption("other", R.string.group_other)
+    GroupOption("team", R.string.group_team)
 )
 
 @OptIn(ExperimentalLayoutApi::class)

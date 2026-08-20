@@ -87,7 +87,7 @@
     <string name="date_this_month">This month</string>
     <string name="date_unknown">Unknown date</string>
 
-    <!-- Categories -->
+    <!-- Categories / Static Albums -->
     <string name="categories_title">Smart albums</string>
     <string name="categories_people">People</string>
     <string name="categories_objects">Objects</string>
@@ -95,33 +95,34 @@
     <string name="categories_places">Places</string>
     <string name="categories_see_all">See all</string>
     <string name="categories_empty">Categories appear after the first photos are indexed.</string>
-    <string name="category_vehicles">Vehicles</string>
+    <string name="category_people">People</string>
+    <string name="category_portraits">Portraits</string>
     <string name="category_animals">Animals</string>
+    <string name="category_vehicles">Vehicles</string>
     <string name="category_food">Food</string>
-    <string name="category_architecture">Architecture</string>
     <string name="category_nature">Nature</string>
+    <string name="category_landscapes">Landscapes</string>
     <string name="category_travel">Travel</string>
-    <string name="category_screenshots">Screenshots</string>
     <string name="category_documents">Documents</string>
     <string name="category_receipts">Receipts</string>
-    <string name="category_memes">Memes</string>
-    <string name="category_fun">Fun</string>
-    <string name="category_videos">Videos</string>
-    <string name="category_portraits">Portraits</string>
-    <string name="category_landscapes">Landscapes</string>
-    <string name="category_ids">IDs &amp; cards</string>
-    <string name="category_fashion">Fashion</string>
+    <string name="category_screenshots">Screenshots</string>
     <string name="category_chats">Chats</string>
+    <string name="category_memes">Memes</string>
+    <string name="category_fashion">Fashion</string>
     <string name="category_classroom">Classroom</string>
-    <string name="category_whiteboard">Whiteboard</string>
+    <string name="category_architecture">Architecture</string>
+    <string name="category_videos">Videos</string>
     <string name="category_wallpapers">Wallpapers</string>
+    <string name="category_fun">Fun</string>
+    <string name="category_ids">IDs &amp; cards</string>
+    <string name="category_whiteboard">Whiteboard</string>
     <string name="category_exam_paper">Exam &amp; Homework</string>
     <string name="category_bank_transfer">Bank transfer</string>
-    <string name="category_other">Other</string>
-    <string name="category_people">People</string>
+    <string name="album_memes">Memes</string>
+    <string name="album_duplicates">Duplicates</string>
+    <string name="tag_screenshot">Screenshot</string>
     <string name="albums_keys_section">Keys</string>
     <string name="tagged_with">Tagged with %1$s</string>
-    <string name="unlabeled">Unlabeled</string>
     <string name="category_unknown_person">Person %1$d</string>
     <string name="category_unnamed_person">Unnamed person</string>
     <string name="category_item_count">%1$d items</string>
@@ -131,12 +132,17 @@
     <string name="cancel">Cancel</string>
     <string name="unknown_place">Unknown place</string>
 
-    <!-- People Naming & Groups -->
+    <!-- People Naming & Groups & Merging -->
+    <string name="who_is_this">Who is this?</string>
     <string name="who_is_this_person">Who is this person?</string>
     <string name="who_is_this_person_body">%1$d photos</string>
     <string name="not_a_person">Not a person</string>
     <string name="skip_for_now">Skip for now</string>
     <string name="name_saved">Name saved</string>
+    <string name="merge_people_title">Merge people?</string>
+    <string name="merge_people_body">Another person already has the name \"%1$s\". Do you want to merge these photos together, or keep them separate?</string>
+    <string name="merge_people_confirm">Merge</string>
+    <string name="merge_people_keep_separate">Keep separate</string>
     <string name="who_are_these_people">Who are these people together?</string>
     <string name="who_are_these_people_body">%1$s</string>
     <string name="group_family">Family</string>
@@ -146,7 +152,6 @@
     <string name="group_classmates">Classmates</string>
     <string name="group_couple">Couple</string>
     <string name="group_team">Team</string>
-    <string name="group_other">Other</string>
     <string name="group_custom_hint">Or enter custom group name…</string>
     <string name="albums_people_groups">Groups</string>
     <string name="people_group_label_title">Group</string>
@@ -178,6 +183,10 @@
     <string name="detail_share">Share</string>
     <string name="detail_open_map">Open in maps</string>
     <string name="not_available">—</string>
+    <string name="add_tag">Add tag</string>
+    <string name="add_tag_hint">Tag name</string>
+    <string name="remove_tag">Remove tag</string>
+    <string name="keep_duplicate">Keep this</string>
 
     <!-- Settings / empty / errors -->
     <string name="empty_library_title">No photos yet</string>
@@ -196,5 +205,6 @@
     <string name="settings_privacy">All analysis stays on this device. Models never send pixels off-device.</string>
     <string name="settings_reindex">Re-index library</string>
     <string name="settings_reindex_body">Scan MediaStore again and re-run pending inference.</string>
+    <string name="reclassify">Reclassify</string>
     <string name="cd_bottom_nav">Primary</string>
 </resources>
