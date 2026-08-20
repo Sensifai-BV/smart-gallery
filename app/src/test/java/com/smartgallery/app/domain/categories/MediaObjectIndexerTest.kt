@@ -338,4 +338,54 @@ class MediaObjectIndexerTest {
             assertFalse(result.dynamicAlbums.contains(banned))
         }
     }
+
+    // 10. clothesOnlyClassifiedAsFashionNotPeople
+    @Test
+    fun clothesOnlyClassifiedAsFashionNotPeople() {
+        // Image of a dress with 0 faces, where YOLO had a false person detection (0.52)
+        val signals = TaxonomySignals(
+            relativePath = "Pictures/Fashion/dress_product.jpg",
+            displayName = "dress_product.jpg",
+            mime = "image/jpeg",
+            kind = "IMAGE",
+            embedding = vectorDress,
+            ocrText = "",
+            yoloLabels = listOf("person"),
+            faceCount = 0,
+            isVideo = false
+        )
+        val rawObjects = listOf(
+            DetectedObject("person", 0.52f, 0.1f, 0.1f, 0.9f, 0.9f)
+        )
+        val result = indexer.index(signals, rawObjects, faces = emptyList())
+        assertEquals("dress", result.dominantKey)
+        assertTrue(result.staticAlbums.contains("fashion"))
+        assertFalse(result.staticAlbums.contains("people"))
+        assertNotEquals("person", result.dominantKey)
+    }
+
+    // 11. characterArmorNotClassifiedAsVehicle
+    @Test
+    fun characterArmorNotClassifiedAsVehicle() {
+        // Image of dark armor / costume / character with 0 faces, where YOLO had a false car detection (0.48)
+        // but CLIP vector is outfit/fashion, not vehicle
+        val signals = TaxonomySignals(
+            relativePath = "DCIM/Camera/dark_armor.jpg",
+            displayName = "dark_armor.jpg",
+            mime = "image/jpeg",
+            kind = "IMAGE",
+            embedding = vectorOutfit,
+            ocrText = "",
+            yoloLabels = listOf("car"),
+            faceCount = 0,
+            isVideo = false
+        )
+        val rawObjects = listOf(
+            DetectedObject("car", 0.48f, 0.1f, 0.1f, 0.7f, 0.7f)
+        )
+        val result = indexer.index(signals, rawObjects, faces = emptyList())
+        assertEquals("outfit", result.dominantKey)
+        assertFalse(result.staticAlbums.contains("vehicles"))
+        assertNotEquals("car", result.dominantKey)
+    }
 }
