@@ -59,8 +59,13 @@
     <!-- Indexing / processing -->
     <string name="indexing_title">Galerie wird erstellt</string>
     <string name="indexing_subtitle">Private On-Device-KI analysiert Ihre Fotos und Videos, um sie durchsuchbar zu machen.</string>
-    <string name="indexing_status">%1$d von %2$d Elementen indiziert</string>
-    <string name="indexing_status_empty">Medienbibliothek wird überprüft…</string>
+    <string name="indexing_status">%1$d von %2$d Elementen indexiert</string>
+    <string name="indexing_status_empty">Mediathek wird überprüft…</string>
+    <string name="setup_downloading_models">KI-Modelle werden heruntergeladen (%1$d%%)</string>
+    <string name="setup_download_failed">KI-Modelle konnten nicht heruntergeladen werden. Sie können offline fortfahren oder es erneut versuchen.</string>
+    <string name="setup_continue_offline">Offline fortfahren</string>
+    <string name="setup_scanning_library">Mediathek wird gescannt…</string>
+    <string name="setup_models_ready">KI-Modelle bereit</string>
     <string name="indexing_browse_anyway">Trotzdem durchsuchen</string>
     <string name="indexing_permission_required">Medienzugriff erforderlich</string>
     <string name="indexing_permission_body">Smart Gallery benötigt die Berechtigung, Ihre Fotos lokal zu scannen und zu indizieren.</string>
