@@ -97,13 +97,25 @@ class MediaObjectIndexer @Inject constructor(
         }
 
         // ====================================================================
-        // STAGE 2: YOLO FILTERING & DOCUMENT VETOES
+        // STAGE 2: YOLO FILTERING & DOCUMENT / CROSS-MODAL VETOES
         // ====================================================================
         val yoloKept = mutableListOf<DetectedObject>()
         val largePersonBoxes = rawObjects.filter {
             it.label.equals("person", ignoreCase = true) &&
                     ((it.right - it.left) * (it.bottom - it.top) >= 0.15f)
         }
+
+        val maxClipVehicle = if (isClipHealthy) {
+            AlbumRules.VEHICLE_KEYS.maxOfOrNull { clipScores[it] ?: 0f } ?: 0f
+        } else 0f
+
+        val bestFashionClipScore = if (isClipHealthy) {
+            AlbumRules.FASHION_KEYS.maxOfOrNull { clipScores[it] ?: 0f } ?: 0f
+        } else 0f
+        val clipPersonScore = if (isClipHealthy) clipScores["person"] ?: 0f else 0f
+        val isPureFashionSignal = isClipHealthy && faces.isEmpty() &&
+                bestFashionClipScore >= AlbumRules.CLIP_MIN &&
+                bestFashionClipScore > clipPersonScore
 
         for (obj in rawObjects) {
             val label = obj.label.lowercase(Locale.US)
@@ -116,7 +128,6 @@ class MediaObjectIndexer @Inject constructor(
                 }
             }
 
-
             // Veto 2: Bird / animal print on shirt
             if (label in AlbumRules.ANIMAL_KEYS && label != "person") {
                 val isShirtPrint = largePersonBoxes.any { person ->
@@ -125,6 +136,17 @@ class MediaObjectIndexer @Inject constructor(
                             area < 0.08f
                 }
                 if (isShirtPrint) continue
+            }
+
+            // Veto 3: Clothes/Mannequin false person detection (0 faces + high CLIP fashion signal)
+            if (label == "person" && isPureFashionSignal && obj.confidence < 0.70f) {
+                continue
+            }
+
+            // Veto 4: Vehicle texture hallucination (e.g. dark armor, costume, shiny helmet, metal pattern)
+            // When YOLO vehicle detection is moderate/weak (< 0.60) and CLIP sees no vehicle in the image
+            if (label in AlbumRules.VEHICLE_KEYS && isClipHealthy && obj.confidence < 0.60f && maxClipVehicle < AlbumRules.CLIP_MIN) {
+                continue
             }
 
             // Standard confidence & area gates for kept YOLO boxes
@@ -166,19 +188,30 @@ class MediaObjectIndexer @Inject constructor(
             val label = bestYolo.label.lowercase(Locale.US)
             val yoloTaxonomyKey = AlbumRules.mapCocoToKey(label)
             val yoloArea = ((bestYolo.right - bestYolo.left) * (bestYolo.bottom - bestYolo.top)).coerceIn(0f, 1f)
+            val yoloClipScore = clipScores[yoloTaxonomyKey] ?: 0f
 
-            // Check if healthy CLIP with large margin overrides a weak YOLO box (area < 0.08)
+            // Check if healthy CLIP with large margin overrides a weak YOLO box
             val bestContentClipEntry = if (isClipHealthy) {
                 clipScores.filter { it.key !in TYPE_KEYS && it.key !in BANNED_KEYS && it.value >= AlbumRules.CLIP_MIN }
                     .maxByOrNull { it.value }
             } else null
 
-            if (bestContentClipEntry != null && yoloArea < 0.08f &&
-                bestContentClipEntry.value >= (clipScores[yoloTaxonomyKey] ?: 0f) + 0.06f
-            ) {
+            val shouldClipOverride = bestContentClipEntry != null && when {
+                // Case 1: Clothes without a face (YOLO saw person, but it's clothing/fashion)
+                yoloTaxonomyKey == "person" && isPureFashionSignal -> true
+                // Case 2: Vehicle false positive (YOLO saw vehicle, but CLIP vehicle is low and best CLIP is non-vehicle)
+                yoloTaxonomyKey in AlbumRules.VEHICLE_KEYS && yoloClipScore < AlbumRules.CLIP_MIN && bestYolo.confidence < 0.65f -> true
+                // Case 3: Small YOLO box with significantly better CLIP score
+                yoloArea < 0.08f && bestContentClipEntry.value >= yoloClipScore + 0.06f -> true
+                // Case 4: Moderate confidence YOLO box where CLIP is much higher (> 0.10 margin) and YOLO clip score is near zero
+                bestYolo.confidence < 0.60f && yoloClipScore < 0.15f && bestContentClipEntry.value >= AlbumRules.CLIP_MIN + 0.05f -> true
+                else -> false
+            }
+
+            if (shouldClipOverride) {
                 dominantKey = bestContentClipEntry.key
                 dominantScore = bestContentClipEntry.value
-                dominantSource = "clip_override"
+                dominantSource = "clip_override_${bestContentClipEntry.key}"
                 clipUsed = true
             } else {
                 dominantKey = yoloTaxonomyKey
@@ -217,7 +250,6 @@ class MediaObjectIndexer @Inject constructor(
                 clipUsed = true
             }
         }
-
 
         // Candidate 4/5: Pure UI screenshots / text / noise -> dominantKey remains null.
         if (dominantKey in BANNED_KEYS) {
@@ -321,7 +353,9 @@ class MediaObjectIndexer @Inject constructor(
                     ((it.right - it.left) * (it.bottom - it.top)) >= (if (isExplicitScreenshot) 0.08f else 0.05f)
         }
 
-        if (hasPeopleFace || hasYoloPerson || dominantKey == "person") {
+        val isPureClothing = isPureFashionSignal || (faces.isEmpty() && dominantKey in AlbumRules.FASHION_KEYS)
+
+        if ((hasPeopleFace || (hasYoloPerson && !isPureClothing) || (dominantKey == "person" && !isPureClothing))) {
             staticAlbums.add(AlbumTaxonomy.PEOPLE)
             val largestFaceArea = validFaces.maxOfOrNull { (it.right - it.left) * (it.bottom - it.top) } ?: 0f
             val clipPortrait = if (isClipHealthy) (clipScores["portrait"] ?: 0f) else 0f
@@ -348,10 +382,12 @@ class MediaObjectIndexer @Inject constructor(
         val hasYoloVehicle = yoloKept.any { obj ->
             val label = obj.label.lowercase(Locale.US)
             label in AlbumRules.VEHICLE_KEYS &&
-                    ((obj.right - obj.left) * (obj.bottom - obj.top)) >= 0.08f && obj.confidence >= 0.45f
+                    ((obj.right - obj.left) * (obj.bottom - obj.top)) >= 0.08f &&
+                    (obj.confidence >= 0.60f || (obj.confidence >= 0.45f && maxClipVehicle >= 0.18f))
         }
         val hasClipVehicle = isClipHealthy && AlbumRules.VEHICLE_KEYS.any { (clipScores[it] ?: 0f) >= AlbumRules.CLIP_MIN }
-        if ((hasYoloVehicle || hasClipVehicle || dominantKey in AlbumRules.VEHICLE_KEYS) && !docAnalysis.isDocumentPrior) {
+        val isDominantVehicle = dominantKey in AlbumRules.VEHICLE_KEYS
+        if ((hasYoloVehicle || hasClipVehicle || isDominantVehicle) && !docAnalysis.isDocumentPrior) {
             staticAlbums.add(AlbumTaxonomy.VEHICLES)
         }
 

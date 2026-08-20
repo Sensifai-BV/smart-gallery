@@ -32,7 +32,7 @@ object AlbumRules {
 
     val FASHION_KEYS = setOf(
         "shirt", "tshirt", "outfit", "dress", "jacket", "jeans", "hoodie", "sweater",
-        "skirt", "pants", "shoes", "sneakers", "boots", "hat", "scarf", "fashion"
+        "skirt", "pants", "shoes", "sneakers", "boots", "hat", "scarf", "glasses", "fashion"
     )
 
     val FASHION_ACCESSORIES = setOf("tie", "handbag", "umbrella")
