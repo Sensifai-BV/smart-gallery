@@ -46,6 +46,10 @@ object AlbumRules {
         "mountain", "sea", "beach", "forest", "lake", "sunset", "sky", "landscape"
     )
 
+    val DOC_KEYS = setOf(
+        "document", "id_card", "passport", "bank_transfer", "exam_paper", "receipt", "contract", "book", "medicine"
+    )
+
     private val SCREENSHOT_PATH_REGEX = Regex(
         """(?i)/(screenshots?|screen[._ -]?shots?|screen[._ -]?recordings?|screenrecorder)/"""
     )

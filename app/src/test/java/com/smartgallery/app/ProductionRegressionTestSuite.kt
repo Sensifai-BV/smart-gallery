@@ -748,4 +748,60 @@ class ProductionRegressionTestSuite {
         assertTrue("Clothes must be in Fashion album", result.staticAlbums.contains(AlbumTaxonomy.FASHION))
         assertFalse("Clothes without face must NOT be in People album", result.staticAlbums.contains(AlbumTaxonomy.PEOPLE))
     }
+
+    @Test
+    fun testCatPhotoNeverEntersFashionAlbum() {
+        val signals = TaxonomySignals(
+            relativePath = "DCIM/Camera",
+            displayName = "cat_on_sofa.jpg",
+            embedding = vecCat,
+            ocrText = "",
+            yoloLabels = listOf("cat"),
+            faceCount = 0,
+            isVideo = false
+        )
+        val yoloCat = DetectedObject(label = "cat", confidence = 0.88f, left = 0.1f, top = 0.1f, right = 0.8f, bottom = 0.8f)
+
+        val result = indexer.index(signals, rawObjects = listOf(yoloCat), faces = emptyList())
+        assertEquals("cat", result.dominantKey)
+        assertTrue(result.staticAlbums.contains(AlbumTaxonomy.ANIMALS))
+        assertFalse("Cat must NEVER enter Fashion album", result.staticAlbums.contains(AlbumTaxonomy.FASHION))
+    }
+
+    @Test
+    fun testBookCoverNeverEntersFashionAlbum() {
+        val signals = TaxonomySignals(
+            relativePath = "Download",
+            displayName = "english_book.jpg",
+            embedding = vecDoc,
+            ocrText = "The Great Novel Author Chapter 1 Edition ISBN 978-3-16-148410-0 Publisher Press",
+            yoloLabels = emptyList(),
+            faceCount = 0,
+            isVideo = false
+        )
+        val result = indexer.index(signals, rawObjects = emptyList(), faces = emptyList())
+        assertEquals("book", result.dominantKey)
+        assertTrue(result.staticAlbums.contains(AlbumTaxonomy.DOCUMENTS))
+        assertFalse("Book must NEVER enter Fashion album", result.staticAlbums.contains(AlbumTaxonomy.FASHION))
+    }
+
+    @Test
+    fun testFacialSkinCloseUpClassifiedAsPersonNotFashion() {
+        val signals = TaxonomySignals(
+            relativePath = "DCIM/Camera",
+            displayName = "macro_face_skin.jpg",
+            cameraMake = "Xiaomi",
+            cameraModel = "2312DRA50G",
+            embedding = vecPerson,
+            ocrText = "",
+            yoloLabels = listOf("person"),
+            faceCount = 0, // macro close up where face landmarks are not full bounding box
+            isVideo = false
+        )
+        val yoloPerson = DetectedObject(label = "person", confidence = 0.80f, left = 0.1f, top = 0.1f, right = 0.9f, bottom = 0.9f) // area = 0.64
+
+        val result = indexer.index(signals, rawObjects = listOf(yoloPerson), faces = emptyList())
+        assertEquals("person", result.dominantKey)
+        assertFalse("Facial skin close up must NEVER enter Fashion album", result.staticAlbums.contains(AlbumTaxonomy.FASHION))
+    }
 }

@@ -233,29 +233,6 @@ class MediaObjectIndexer @Inject constructor(
             dominantSource = "book_ocr"
         }
 
-        // Candidate 0.5: Fashion & Clothing Prior (when clothes/shirt/outfit detected without a human face)
-        if (dominantKey == null && faces.isEmpty() && !isNonPersonContext) {
-            val fashionYolo = rawObjects.firstOrNull { it.label.lowercase(Locale.US) in AlbumRules.FASHION_KEYS || it.label.lowercase(Locale.US) in AlbumRules.FASHION_ACCESSORIES }
-            val bestFashionClipEntry = if (isClipHealthy) {
-                clipScores.filter { it.key in AlbumRules.FASHION_KEYS && it.value >= 0.18f }.maxByOrNull { it.value }
-            } else null
-
-            if (fashionYolo != null) {
-                dominantKey = AlbumRules.mapCocoToKey(fashionYolo.label)
-                dominantScore = fashionYolo.confidence
-                dominantSource = "yolo_fashion"
-            } else if (bestFashionClipEntry != null) {
-                dominantKey = bestFashionClipEntry.key
-                dominantScore = bestFashionClipEntry.value
-                dominantSource = "clip_fashion"
-                clipUsed = true
-            } else if (rawObjects.any { it.label.equals("person", ignoreCase = true) }) {
-                dominantKey = "shirt"
-                dominantScore = 0.70f
-                dominantSource = "fashion_torso"
-            }
-        }
-
         // Candidate 1: YOLO kept boxes (score = area * confidence)
         if (dominantKey == null) {
             val yoloWinners = yoloKept.filter { obj ->
@@ -518,9 +495,16 @@ class MediaObjectIndexer @Inject constructor(
             staticAlbums.add(AlbumTaxonomy.TRAVEL)
         }
 
-        // 11. fashion
-        val hasClipFashion = isClipHealthy && AlbumRules.FASHION_KEYS.any { (clipScores[it] ?: 0f) >= 0.18f }
-        if (hasClipFashion || dominantKey in AlbumRules.FASHION_KEYS || finalTags.keys.any { it in AlbumRules.FASHION_KEYS } || dominantKey == "clothing") {
+        // 11. fashion (Strictly for actual fashion items, NOT cats, animals, books, documents, tv, wallpapers)
+        val isAnimalOrDoc = dominantKey in AlbumRules.ANIMAL_KEYS || dominantKey in AlbumRules.DOC_KEYS ||
+                dominantKey == "tv" || dominantKey == "wallpaper"
+        val hasStrongClipFashion = isClipHealthy && !isAnimalOrDoc &&
+                AlbumRules.FASHION_KEYS.any { (clipScores[it] ?: 0f) >= 0.32f &&
+                        (clipScores[it] ?: 0f) > (clipScores["cat"] ?: 0f) &&
+                        (clipScores[it] ?: 0f) > (clipScores["dog"] ?: 0f) &&
+                        (clipScores[it] ?: 0f) > (clipScores["portrait"] ?: 0f) }
+
+        if (!isAnimalOrDoc && (dominantKey in AlbumRules.FASHION_KEYS || dominantKey == "clothing" || hasStrongClipFashion)) {
             staticAlbums.add(AlbumTaxonomy.FASHION)
         }
 
