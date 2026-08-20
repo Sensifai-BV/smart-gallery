@@ -167,78 +167,80 @@ class MediaObjectIndexer @Inject constructor(
         var dominantSource = "none"
         var clipUsed = false
 
+        // Candidate 0: Authoritative Document Prior (ID Card, Passport, Driver's License, Bank Transfer, Receipt, Exam Paper, Contract, Document)
+        if (docAnalysis.isDocumentPrior && docAnalysis.specializedType != null) {
+            dominantKey = docAnalysis.specializedType
+            dominantScore = 0.95f
+            dominantSource = "doc_${docAnalysis.specializedType}"
+        }
+
         // Candidate 1: YOLO kept boxes (score = area * confidence)
         // Winner if area >= 0.06 & conf >= 0.45 (person/animal: area >= 0.03 & conf >= 0.40)
-        val yoloWinners = yoloKept.filter { obj ->
-            val label = obj.label.lowercase(Locale.US)
-            val area = ((obj.right - obj.left) * (obj.bottom - obj.top)).coerceIn(0f, 1f)
-            val isPersonOrAnimal = label == "person" || label in AlbumRules.ANIMAL_KEYS
-            if (isPersonOrAnimal) {
-                area >= 0.03f && obj.confidence >= 0.40f
-            } else {
-                area >= 0.06f && obj.confidence >= 0.45f
+        if (dominantKey == null) {
+            val yoloWinners = yoloKept.filter { obj ->
+                val label = obj.label.lowercase(Locale.US)
+                val area = ((obj.right - obj.left) * (obj.bottom - obj.top)).coerceIn(0f, 1f)
+                val isPersonOrAnimal = label == "person" || label in AlbumRules.ANIMAL_KEYS
+                if (isPersonOrAnimal) {
+                    area >= 0.03f && obj.confidence >= 0.40f
+                } else {
+                    area >= 0.06f && obj.confidence >= 0.45f
+                }
+            }.sortedByDescending { obj ->
+                val area = ((obj.right - obj.left) * (obj.bottom - obj.top)).coerceIn(0f, 1f)
+                area * obj.confidence
             }
-        }.sortedByDescending { obj ->
-            val area = ((obj.right - obj.left) * (obj.bottom - obj.top)).coerceIn(0f, 1f)
-            area * obj.confidence
+
+            val bestYolo = yoloWinners.firstOrNull()
+            if (bestYolo != null) {
+                val label = bestYolo.label.lowercase(Locale.US)
+                val yoloTaxonomyKey = AlbumRules.mapCocoToKey(label)
+                val yoloArea = ((bestYolo.right - bestYolo.left) * (bestYolo.bottom - bestYolo.top)).coerceIn(0f, 1f)
+                val yoloClipScore = clipScores[yoloTaxonomyKey] ?: 0f
+
+                // Check if healthy CLIP with large margin overrides a weak YOLO box
+                val bestContentClipEntry = if (isClipHealthy) {
+                    clipScores.filter { it.key !in TYPE_KEYS && it.key !in BANNED_KEYS && it.value >= AlbumRules.CLIP_MIN }
+                        .maxByOrNull { it.value }
+                } else null
+
+                val shouldClipOverride = bestContentClipEntry != null && when {
+                    // Case 1: Clothes without a face (YOLO saw person, but it's clothing/fashion)
+                    yoloTaxonomyKey == "person" && isPureFashionSignal -> true
+                    // Case 2: Vehicle false positive (YOLO saw vehicle, but CLIP vehicle is low and best CLIP is non-vehicle)
+                    yoloTaxonomyKey in AlbumRules.VEHICLE_KEYS && yoloClipScore < AlbumRules.CLIP_MIN && bestYolo.confidence < 0.65f -> true
+                    // Case 3: Small YOLO box with significantly better CLIP score
+                    yoloArea < 0.08f && bestContentClipEntry.value >= yoloClipScore + 0.06f -> true
+                    // Case 4: Moderate confidence YOLO box where CLIP is much higher (> 0.10 margin) and YOLO clip score is near zero
+                    bestYolo.confidence < 0.60f && yoloClipScore < 0.15f && bestContentClipEntry.value >= AlbumRules.CLIP_MIN + 0.05f -> true
+                    else -> false
+                }
+
+                if (shouldClipOverride) {
+                    dominantKey = bestContentClipEntry.key
+                    dominantScore = bestContentClipEntry.value
+                    dominantSource = "clip_override_${bestContentClipEntry.key}"
+                    clipUsed = true
+                } else {
+                    dominantKey = yoloTaxonomyKey
+                    dominantScore = bestYolo.confidence
+                    dominantSource = "yolo %.2f area=%.2f".format(bestYolo.confidence, yoloArea)
+                }
+            }
         }
 
-        val bestYolo = yoloWinners.firstOrNull()
-        if (bestYolo != null) {
-            val label = bestYolo.label.lowercase(Locale.US)
-            val yoloTaxonomyKey = AlbumRules.mapCocoToKey(label)
-            val yoloArea = ((bestYolo.right - bestYolo.left) * (bestYolo.bottom - bestYolo.top)).coerceIn(0f, 1f)
-            val yoloClipScore = clipScores[yoloTaxonomyKey] ?: 0f
-
-            // Check if healthy CLIP with large margin overrides a weak YOLO box
-            val bestContentClipEntry = if (isClipHealthy) {
-                clipScores.filter { it.key !in TYPE_KEYS && it.key !in BANNED_KEYS && it.value >= AlbumRules.CLIP_MIN }
-                    .maxByOrNull { it.value }
-            } else null
-
-            val shouldClipOverride = bestContentClipEntry != null && when {
-                // Case 1: Clothes without a face (YOLO saw person, but it's clothing/fashion)
-                yoloTaxonomyKey == "person" && isPureFashionSignal -> true
-                // Case 2: Vehicle false positive (YOLO saw vehicle, but CLIP vehicle is low and best CLIP is non-vehicle)
-                yoloTaxonomyKey in AlbumRules.VEHICLE_KEYS && yoloClipScore < AlbumRules.CLIP_MIN && bestYolo.confidence < 0.65f -> true
-                // Case 3: Small YOLO box with significantly better CLIP score
-                yoloArea < 0.08f && bestContentClipEntry.value >= yoloClipScore + 0.06f -> true
-                // Case 4: Moderate confidence YOLO box where CLIP is much higher (> 0.10 margin) and YOLO clip score is near zero
-                bestYolo.confidence < 0.60f && yoloClipScore < 0.15f && bestContentClipEntry.value >= AlbumRules.CLIP_MIN + 0.05f -> true
-                else -> false
-            }
-
-            if (shouldClipOverride) {
-                dominantKey = bestContentClipEntry.key
-                dominantScore = bestContentClipEntry.value
-                dominantSource = "clip_override_${bestContentClipEntry.key}"
-                clipUsed = true
-            } else {
-                dominantKey = yoloTaxonomyKey
-                dominantScore = bestYolo.confidence
-                dominantSource = "yolo %.2f area=%.2f".format(bestYolo.confidence, yoloArea)
-            }
-        }
-
-        // Candidate 2: SCRFD faces >= 1 and not (document-paper && no large face)
-        if (dominantKey == null && faces.isNotEmpty()) {
+        // Candidate 2: SCRFD faces >= 1 (only when NOT a document prior)
+        if (dominantKey == null && faces.isNotEmpty() && !docAnalysis.isDocumentPrior) {
             val validFaces = faces.filter { it.confidence >= 0.50f }
-            val hasLargeFace = validFaces.any {
-                ((it.right - it.left) * (it.bottom - it.top)) >= 0.08f
-            }
-            if (validFaces.isNotEmpty() && (!docAnalysis.isDocumentPrior || hasLargeFace)) {
+            if (validFaces.isNotEmpty()) {
                 dominantKey = "person"
                 dominantScore = validFaces.maxOf { it.confidence }
                 dominantSource = "scrfd"
             }
         }
 
-        // Candidate 3: Document specialization or CLIP content if best >= CLIP_MIN (0.22) and CLIP probe is healthy
-        if (dominantKey == null && docAnalysis.isDocumentPrior && docAnalysis.specializedType != null) {
-            dominantKey = docAnalysis.specializedType
-            dominantScore = 0.95f
-            dominantSource = "doc_${docAnalysis.specializedType}"
-        } else if (dominantKey == null && isClipHealthy) {
+        // Candidate 3: CLIP content if best >= CLIP_MIN (0.22) and CLIP probe is healthy
+        if (dominantKey == null && isClipHealthy) {
             val validContentScores = clipScores.filter { (k, v) ->
                 k !in TYPE_KEYS && k !in BANNED_KEYS && v >= AlbumRules.CLIP_MIN
             }
@@ -281,11 +283,13 @@ class MediaObjectIndexer @Inject constructor(
             tagsMap[dominantKey] = dominantScore.coerceAtLeast(0.5f)
         }
 
-        // 3. Surviving YOLO labels
+        // 3. Surviving YOLO labels (suppress non-document objects on documents)
         yoloKept.forEach { obj ->
             val mapped = AlbumRules.mapCocoToKey(obj.label)
             if (mapped !in BANNED_KEYS) {
-                tagsMap[mapped] = maxOf(tagsMap[mapped] ?: 0f, obj.confidence)
+                if (!docAnalysis.isDocumentPrior || (mapped != "car" && mapped != "truck" && mapped != "bird" && mapped != "dog" && mapped != "cat")) {
+                    tagsMap[mapped] = maxOf(tagsMap[mapped] ?: 0f, obj.confidence)
+                }
             }
         }
 
@@ -293,7 +297,9 @@ class MediaObjectIndexer @Inject constructor(
         if (isClipHealthy) {
             clipScores.forEach { (key, score) ->
                 if (score >= AlbumRules.CLIP_MIN && key !in BANNED_KEYS && key !in TYPE_KEYS) {
-                    tagsMap[key] = maxOf(tagsMap[key] ?: 0f, score)
+                    if (!docAnalysis.isDocumentPrior || (key in AlbumRules.NATURE_KEYS || key == "travel" || key == "classroom")) {
+                        tagsMap[key] = maxOf(tagsMap[key] ?: 0f, score)
+                    }
                 }
             }
         }
@@ -344,7 +350,7 @@ class MediaObjectIndexer @Inject constructor(
             staticAlbums.add(AlbumTaxonomy.CLASSROOM)
         }
 
-        // 5. people & portraits
+        // 5. people & portraits (STRICTLY SUPPRESSED if docAnalysis.isDocumentPrior == true)
         val validFaces = faces.filter { it.confidence >= 0.50f }
         val faceAreaThreshold = if (isExplicitScreenshot) 0.08f else 0.02f
         val hasPeopleFace = validFaces.any { ((it.right - it.left) * (it.bottom - it.top)) >= faceAreaThreshold }
@@ -355,7 +361,7 @@ class MediaObjectIndexer @Inject constructor(
 
         val isPureClothing = isPureFashionSignal || (faces.isEmpty() && dominantKey in AlbumRules.FASHION_KEYS)
 
-        if ((hasPeopleFace || (hasYoloPerson && !isPureClothing) || (dominantKey == "person" && !isPureClothing))) {
+        if (!docAnalysis.isDocumentPrior && (hasPeopleFace || (hasYoloPerson && !isPureClothing) || (dominantKey == "person" && !isPureClothing))) {
             staticAlbums.add(AlbumTaxonomy.PEOPLE)
             val largestFaceArea = validFaces.maxOfOrNull { (it.right - it.left) * (it.bottom - it.top) } ?: 0f
             val clipPortrait = if (isClipHealthy) (clipScores["portrait"] ?: 0f) else 0f
@@ -374,7 +380,7 @@ class MediaObjectIndexer @Inject constructor(
         val hasClipAnimal = isClipHealthy && AlbumRules.ANIMAL_KEYS.any { (clipScores[it] ?: 0f) >= AlbumRules.CLIP_MIN }
         val isDominantAnimal = dominantKey in AlbumRules.ANIMAL_KEYS && dominantKey != "person"
 
-        if (hasYoloAnimal || hasClipAnimal || isDominantAnimal) {
+        if (!docAnalysis.isDocumentPrior && (hasYoloAnimal || hasClipAnimal || isDominantAnimal)) {
             staticAlbums.add(AlbumTaxonomy.ANIMALS)
         }
 
@@ -414,7 +420,7 @@ class MediaObjectIndexer @Inject constructor(
 
         // 10. travel
         val hasClipTravel = isClipHealthy && ((clipScores["landmark"] ?: 0f) >= AlbumRules.CLIP_MIN || (clipScores["travel"] ?: 0f) >= AlbumRules.CLIP_MIN)
-        if (hasClipTravel || finalTags.containsKey("suitcase") || dominantKey == "landmark" || dominantKey == "beach") {
+        if (hasClipTravel || finalTags.containsKey("suitcase") || dominantKey == "landmark" || dominantKey == "beach" || dominantKey == "passport") {
             staticAlbums.add(AlbumTaxonomy.TRAVEL)
         }
 

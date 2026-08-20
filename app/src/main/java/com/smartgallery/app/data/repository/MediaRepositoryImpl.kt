@@ -57,13 +57,9 @@ class MediaRepositoryImpl @Inject constructor(
                 pagingSourceFactory = { dao.getPagingSource() }
             ).flow,
             preferences.hideDuplicatesOnTimeline,
-            observeDuplicateGroups()
-        ) { pagingData, hideDuplicates, duplicateGroups ->
-            val nonPrimaryIds = if (hideDuplicates) {
-                duplicateGroups.flatMap { it.memberIds.filter { id -> id != it.primaryId } }.toSet()
-            } else {
-                emptySet()
-            }
+            dao.observeNonPrimaryDuplicateIds()
+        ) { pagingData, hideDuplicates, nonPrimaryList ->
+            val nonPrimaryIds = if (hideDuplicates) nonPrimaryList.toSet() else emptySet()
             pagingData.map(MediaMappers::toDomain)
                 .filter { item -> item.id !in nonPrimaryIds }
         }
@@ -189,16 +185,30 @@ class MediaRepositoryImpl @Inject constructor(
     }
 
     override fun observeDuplicateGroups(): Flow<List<DuplicateGroup>> {
-        return dao.observeAll().map { entities ->
-            val indexedEntities = entities.filter { it.processingStatus == ProcessingStatus.INDEXED }
-            val items = indexedEntities.map(MediaMappers::toDomain)
-            val dhashes = indexedEntities.mapNotNull { it.phash?.let { h -> it.id to h } }.toMap()
-            val embeddings = indexedEntities.mapNotNull {
-                val emb = VectorMath.bytesToFloatArray(it.embedding)
-                if (emb != null) it.id to emb else null
-            }.toMap()
-
-            DuplicateDetector.findDuplicateGroups(items, dhashes, embeddings)
+        return combine(
+            dao.observeDuplicateGroups(),
+            dao.observeAllDuplicateMembers(),
+            dao.observeAll()
+        ) { groups, members, allMedia ->
+            val mediaMap = allMedia.associateBy { it.id }
+            val membersByGroup = members.groupBy { it.groupId }
+            groups.mapNotNull { group ->
+                val groupMediaIds = membersByGroup[group.id]?.map { it.mediaId } ?: emptyList()
+                val items = groupMediaIds.mapNotNull { mediaMap[it]?.let(MediaMappers::toDomain) }
+                if (items.size >= 2) {
+                    val level = try {
+                        com.smartgallery.app.domain.duplicates.DuplicateLevel.valueOf(group.duplicateLevel)
+                    } catch (_: Exception) {
+                        com.smartgallery.app.domain.duplicates.DuplicateLevel.DHASH
+                    }
+                    DuplicateGroup(
+                        primaryId = group.primaryMediaId,
+                        memberIds = items.map { it.id },
+                        items = items,
+                        level = level
+                    )
+                } else null
+            }
         }.distinctUntilChanged()
     }
 
@@ -215,24 +225,6 @@ class MediaRepositoryImpl @Inject constructor(
     override suspend fun renamePerson(clusterId: Long, name: String) {
         val trimmed = name.trim()
         dao.renameCluster(clusterId, trimmed)
-
-        // Automatically absorb unnamed lookalikes with cosine >= 0.42 (Section 7)
-        val currentCluster = dao.getCluster(clusterId)
-        val currentCentroid = VectorMath.bytesToFloatArray(currentCluster?.centroid)
-        if (currentCluster != null && currentCentroid != null) {
-            val unnamedClusters = dao.getUnnamedUndismissedClusters()
-            for (u in unnamedClusters) {
-                val uCentroid = VectorMath.bytesToFloatArray(u.centroid) ?: continue
-                if (VectorMath.cosineSimilarity(currentCentroid, uCentroid) >= 0.42f) {
-                    val newCount = currentCluster.memberCount + u.memberCount
-                    val mixed = FloatArray(currentCentroid.size) { i ->
-                        (currentCentroid[i] * currentCluster.memberCount + uCentroid[i] * u.memberCount) / newCount
-                    }
-                    VectorMath.l2NormalizeInPlace(mixed)
-                    dao.mergeClusters(u.id, clusterId, VectorMath.floatArrayToBytes(mixed), newCount)
-                }
-            }
-        }
     }
 
     override suspend fun checkPersonNameExists(name: String, excludeClusterId: Long): FaceCluster? {

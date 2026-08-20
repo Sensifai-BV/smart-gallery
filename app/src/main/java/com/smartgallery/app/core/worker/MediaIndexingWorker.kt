@@ -46,6 +46,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import java.util.Locale
 
 @HiltWorker
 class MediaIndexingWorker @AssistedInject constructor(
@@ -425,7 +426,30 @@ class MediaIndexingWorker @AssistedInject constructor(
                     TagEntity(assetId = id, tagName = tag, confidence = conf, source = "clip")
                 }
 
-                dao.replaceAuxiliaryData(id, observations, objectEntities, tagEntities)
+                val docEvidence = if (taxonomy.typeFlags.contains("document") || ocrText.isNotBlank()) {
+                    val digits = Regex("""\b\d{2,}\b""").findAll(ocrText).map { it.value }.toList()
+                    com.smartgallery.app.core.database.entity.DocumentEvidenceEntity(
+                        mediaId = id,
+                        documentType = taxonomy.dominantKey ?: "document",
+                        ocrNormalizedText = ocrText.lowercase(Locale.US).trim(),
+                        iban = if (ocrText.contains("iban", ignoreCase = true)) "detected" else null,
+                        swift = if (ocrText.contains("swift", ignoreCase = true)) "detected" else null,
+                        referenceNumber = digits.firstOrNull(),
+                        amountsJson = "[]",
+                        datesJson = "[]"
+                    )
+                } else null
+
+                dao.replaceAuxiliaryData(id, observations, objectEntities, tagEntities, docEvidence)
+
+                // Incremental Duplicate Candidate Check
+                detectDuplicatesForMedia(entity.copy(
+                    phash = dhashVal,
+                    ocrText = ocrText,
+                    embedding = VectorMath.floatArrayToBytes(finalEmbedding),
+                    staticCategoriesJson = MediaMappers.encodeStringList(taxonomy.staticAlbums),
+                    primaryKey = taxonomy.dominantKey
+                ), finalEmbedding, dhashVal)
             } else {
                 dao.updateInference(
                     id = id,
@@ -459,6 +483,55 @@ class MediaIndexingWorker @AssistedInject constructor(
         }
     }
 
+    private suspend fun detectDuplicatesForMedia(
+        currentMedia: com.smartgallery.app.core.database.entity.MediaEntity,
+        currentEmb: FloatArray?,
+        currentHash: Long?
+    ) {
+        val sizeCandidates = dao.getBySizeBytes(currentMedia.sizeBytes, currentMedia.id)
+        val timeCandidates = dao.getCandidatesByTimeRange(
+            currentMedia.dateTakenEpochMs - 2500L,
+            currentMedia.dateTakenEpochMs + 2500L,
+            currentMedia.id
+        )
+        val candidates = (sizeCandidates + timeCandidates).distinctBy { it.id }
+        if (candidates.isEmpty()) return
+
+        val currentDomain = MediaMappers.toDomain(currentMedia)
+        for (cand in candidates) {
+            val candDomain = MediaMappers.toDomain(cand)
+            val candEmb = VectorMath.bytesToFloatArray(cand.embedding)
+            val candHash = cand.phash
+
+            val level = DuplicateDetector.evaluateDuplicatePair(
+                currentDomain,
+                candDomain,
+                currentHash,
+                candHash,
+                currentEmb,
+                candEmb
+            )
+
+            if (level != com.smartgallery.app.domain.duplicates.DuplicateLevel.NONE) {
+                val primaryId = if (currentMedia.sizeBytes >= cand.sizeBytes) currentMedia.id else cand.id
+                val groupId = dao.insertDuplicateGroup(
+                    com.smartgallery.app.core.database.entity.DuplicateGroupEntity(
+                        primaryMediaId = primaryId,
+                        duplicateLevel = level.name,
+                        memberCount = 2
+                    )
+                )
+                dao.insertDuplicateMembers(
+                    listOf(
+                        com.smartgallery.app.core.database.entity.DuplicateMemberEntity(groupId = groupId, mediaId = currentMedia.id),
+                        com.smartgallery.app.core.database.entity.DuplicateMemberEntity(groupId = groupId, mediaId = cand.id)
+                    )
+                )
+                break
+            }
+        }
+    }
+
     private suspend fun processFacesSerial(
         mediaId: Long,
         uriString: String,
@@ -473,7 +546,12 @@ class MediaIndexingWorker @AssistedInject constructor(
 
         val candidates = clusters.mapNotNull { cluster ->
             val centroid = VectorMath.bytesToFloatArray(cluster.centroid) ?: return@mapNotNull null
-            val memberEmbeddings = obsByCluster[cluster.id]?.mapNotNull { VectorMath.bytesToFloatArray(it.embedding) } ?: emptyList()
+            val exemplars = dao.getExemplarsForCluster(cluster.id).mapNotNull { VectorMath.bytesToFloatArray(it.embedding) }
+            val memberEmbeddings = if (exemplars.isNotEmpty()) {
+                exemplars
+            } else {
+                obsByCluster[cluster.id]?.mapNotNull { VectorMath.bytesToFloatArray(it.embedding) } ?: emptyList()
+            }
             ClusterCandidate(
                 id = cluster.id,
                 displayName = cluster.displayName,
@@ -504,6 +582,13 @@ class MediaIndexingWorker @AssistedInject constructor(
                         centroid = VectorMath.floatArrayToBytes(crop.embedding),
                         dismissed = if (isTinyAvatar) 1 else 0,
                         updatedAtEpochMs = System.currentTimeMillis()
+                    )
+                )
+                dao.insertExemplar(
+                    com.smartgallery.app.core.database.entity.FaceExemplarEntity(
+                        clusterId = clusterId,
+                        embedding = VectorMath.floatArrayToBytes(crop.embedding),
+                        qualityScore = face.confidence
                     )
                 )
                 candidates.add(
@@ -537,6 +622,24 @@ class MediaIndexingWorker @AssistedInject constructor(
                             updatedAtEpochMs = System.currentTimeMillis()
                         )
                     )
+
+                    // Add exemplar if diverse (cosine <= 0.88 with existing exemplars)
+                    val currentExemplars = dao.getExemplarsForCluster(clusterId)
+                    if (currentExemplars.size < 16) {
+                        val isDiverse = currentExemplars.none { ex ->
+                            val exVec = VectorMath.bytesToFloatArray(ex.embedding)
+                            exVec != null && VectorMath.cosineSimilarity(crop.embedding, exVec) > 0.88f
+                        }
+                        if (isDiverse) {
+                            dao.insertExemplar(
+                                com.smartgallery.app.core.database.entity.FaceExemplarEntity(
+                                    clusterId = clusterId,
+                                    embedding = VectorMath.floatArrayToBytes(crop.embedding),
+                                    qualityScore = face.confidence
+                                )
+                            )
+                        }
+                    }
                 }
                 val label = if (match.isNamed) "named" else "unnamed"
                 logAssignments.add("$clusterId:%.2f:$label".format(match.cosine))

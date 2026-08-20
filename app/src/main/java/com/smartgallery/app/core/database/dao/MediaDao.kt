@@ -470,19 +470,83 @@ interface MediaDao {
         deleteCluster(loserId)
     }
 
+    // Face Exemplars
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertExemplar(entity: com.smartgallery.app.core.database.entity.FaceExemplarEntity): Long
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertExemplars(entities: List<com.smartgallery.app.core.database.entity.FaceExemplarEntity>)
+
+    @Query("SELECT * FROM face_exemplars WHERE cluster_id = :clusterId")
+    suspend fun getExemplarsForCluster(clusterId: Long): List<com.smartgallery.app.core.database.entity.FaceExemplarEntity>
+
+    @Query("DELETE FROM face_exemplars WHERE cluster_id = :clusterId")
+    suspend fun deleteExemplarsForCluster(clusterId: Long)
+
+    // Document Evidence
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertDocumentEvidence(entity: com.smartgallery.app.core.database.entity.DocumentEvidenceEntity): Long
+
+    @Query("SELECT * FROM document_evidence WHERE media_id = :mediaId LIMIT 1")
+    suspend fun getDocumentEvidence(mediaId: Long): com.smartgallery.app.core.database.entity.DocumentEvidenceEntity?
+
+    @Query("DELETE FROM document_evidence WHERE media_id = :mediaId")
+    suspend fun deleteDocumentEvidenceForMedia(mediaId: Long)
+
+    // Duplicate Groups & Members
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertDuplicateGroup(group: com.smartgallery.app.core.database.entity.DuplicateGroupEntity): Long
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertDuplicateMembers(members: List<com.smartgallery.app.core.database.entity.DuplicateMemberEntity>)
+
+    @Query("SELECT * FROM duplicate_groups ORDER BY id DESC")
+    fun observeDuplicateGroups(): Flow<List<com.smartgallery.app.core.database.entity.DuplicateGroupEntity>>
+
+    @Query("SELECT * FROM duplicate_groups ORDER BY id DESC")
+    suspend fun getAllDuplicateGroups(): List<com.smartgallery.app.core.database.entity.DuplicateGroupEntity>
+
+    @Query("SELECT * FROM duplicate_members WHERE group_id = :groupId")
+    suspend fun getDuplicateMembers(groupId: Long): List<com.smartgallery.app.core.database.entity.DuplicateMemberEntity>
+
+    @Query("SELECT * FROM duplicate_members")
+    fun observeAllDuplicateMembers(): Flow<List<com.smartgallery.app.core.database.entity.DuplicateMemberEntity>>
+
+    @Query("DELETE FROM duplicate_groups")
+    suspend fun clearAllDuplicates()
+
+    @Query(
+        """
+        SELECT duplicate_members.media_id FROM duplicate_members
+        JOIN duplicate_groups ON duplicate_members.group_id = duplicate_groups.id
+        WHERE duplicate_members.media_id != duplicate_groups.primary_media_id
+        """
+    )
+    fun observeNonPrimaryDuplicateIds(): Flow<List<Long>>
+
+    // Candidate Generation for Duplicate Detection
+    @Query("SELECT * FROM media WHERE size_bytes = :size AND id != :excludeId AND processing_status = 'INDEXED'")
+    suspend fun getBySizeBytes(size: Long, excludeId: Long): List<MediaEntity>
+
+    @Query("SELECT * FROM media WHERE date_taken_epoch_ms BETWEEN :fromMs AND :toMs AND id != :excludeId AND processing_status = 'INDEXED'")
+    suspend fun getCandidatesByTimeRange(fromMs: Long, toMs: Long, excludeId: Long): List<MediaEntity>
+
     @Transaction
     suspend fun replaceAuxiliaryData(
         mediaId: Long,
         observations: List<FaceObservationEntity>,
         objects: List<ObjectEntity>,
-        tags: List<TagEntity>
+        tags: List<TagEntity>,
+        documentEvidence: com.smartgallery.app.core.database.entity.DocumentEvidenceEntity? = null
     ) {
         deleteObservationsForMedia(mediaId)
         deleteObjectsForMedia(mediaId)
         deleteTagsForMedia(mediaId)
+        deleteDocumentEvidenceForMedia(mediaId)
         if (observations.isNotEmpty()) insertObservations(observations)
         if (objects.isNotEmpty()) insertObjects(objects)
         if (tags.isNotEmpty()) insertTags(tags)
+        if (documentEvidence != null) insertDocumentEvidence(documentEvidence)
     }
 }
 

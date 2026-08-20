@@ -76,8 +76,8 @@ object AlbumRules {
     )
 
     private val RECEIPT_KEYWORDS = setOf(
-        "receipt", "subtotal", "vat", "total:", "tax invoice", "kassenzettel",
-        "beleg", "quittung", "reçu", "bon de caisse", "pos receipt"
+        "receipt", "subtotal", "vat", "tax invoice", "kassenzettel",
+        "beleg", "quittung", "reçu", "bon de caisse", "pos receipt", "cashier"
     )
 
     private val ID_KEYWORDS = setOf(
@@ -186,6 +186,17 @@ object AlbumRules {
 
         var signals = 0
 
+        // Direct Definitive Gate: If strong document/ID/Bank/Receipt/Exam keywords exist, satisfy prior immediately
+        val hasStrongId = ID_KEYWORDS.any { lower.contains(it) } || lower.contains("id card") || lower.contains("identity card")
+        val hasStrongBank = BANK_KEYWORDS.any { lower.contains(it) } || (lower.contains("transfer") && lower.contains("amount"))
+        val hasStrongExam = EXAM_KEYWORDS.any { lower.contains(it) } || (isClipHealthy && clipExamScore >= 0.27f)
+        val hasStrongReceipt = RECEIPT_KEYWORDS.any { lower.contains(it) } || (lower.contains("receipt") && lower.contains("total"))
+        val hasStrongDoc = STRONG_DOC_KEYWORDS.any { lower.contains(it) }
+
+        if (hasStrongId || hasStrongBank || hasStrongExam || hasStrongReceipt || hasStrongDoc) {
+            signals += 2
+        }
+
         // 1. Length >= 120 or >= 8 lines with median line length >= 24
         val medianLineLen = if (lines.isNotEmpty()) {
             val sortedLens = lines.map { it.length }.sorted()
@@ -203,17 +214,7 @@ object AlbumRules {
             signals++
         }
 
-        // 3. Strong keywords
-        if (STRONG_DOC_KEYWORDS.any { lower.contains(it) } ||
-            BANK_KEYWORDS.any { lower.contains(it) } ||
-            EXAM_KEYWORDS.any { lower.contains(it) } ||
-            RECEIPT_KEYWORDS.any { lower.contains(it) } ||
-            ID_KEYWORDS.any { lower.contains(it) }
-        ) {
-            signals++
-        }
-
-        // 4. CLIP document/exam_paper/bank_transfer/receipt >= 0.27 if healthy
+        // 3. CLIP document/exam_paper/bank_transfer/receipt >= 0.27 if healthy
         if (isClipHealthy && (clipDocScore >= 0.27f || clipExamScore >= 0.27f || clipBankScore >= 0.27f || clipReceiptScore >= 0.27f)) {
             signals++
         }
@@ -223,19 +224,19 @@ object AlbumRules {
             return DocumentAnalysis(isDocumentPrior = false, specializedType = null)
         }
 
-
         // Specialization
         val specialized = when {
-            BANK_KEYWORDS.any { lower.contains(it) } -> "bank_transfer"
-            EXAM_KEYWORDS.any { lower.contains(it) } || (isClipHealthy && clipExamScore >= 0.27f) -> "exam_paper"
-            RECEIPT_KEYWORDS.any { lower.contains(it) } -> "receipt"
-            ID_KEYWORDS.any { lower.contains(it) } -> {
+            hasStrongId -> {
                 when {
-                    lower.contains("passport") -> "passport"
-                    lower.contains("license") || lower.contains("driver") -> "drivers_license"
+                    lower.contains("passport") || lower.contains("mrz") || lower.contains("p<") -> "passport"
+                    lower.contains("license") || lower.contains("driver") || lower.contains("licence") || lower.contains("rijbewijs") || lower.contains("permis") -> "drivers_license"
                     else -> "id_card"
                 }
             }
+            hasStrongBank -> "bank_transfer"
+            hasStrongExam -> "exam_paper"
+            hasStrongReceipt -> "receipt"
+            lower.contains("contract") || lower.contains("agreement") || lower.contains("vertrag") || lower.contains("contrat") -> "contract"
             else -> "document"
         }
 
