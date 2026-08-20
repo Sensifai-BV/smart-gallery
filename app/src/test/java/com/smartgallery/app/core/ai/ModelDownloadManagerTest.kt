@@ -14,7 +14,10 @@ class ModelDownloadManagerTest {
 
     @Before
     fun setup() {
-        tempDir = File(System.getProperty("java.io.tmpdir"), "test_models_${System.currentTimeMillis()}").apply { mkdirs() }
+        tempDir = File(System.getProperty("java.io.tmpdir"), "test_models_${System.nanoTime()}").apply {
+            deleteRecursively()
+            mkdirs()
+        }
         manager = ModelDownloadManager(tempDir)
     }
 
