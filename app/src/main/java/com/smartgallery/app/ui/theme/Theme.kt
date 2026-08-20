@@ -1,77 +1,119 @@
 package com.smartgallery.app.ui.theme
 
-import android.os.Build
+import android.app.Activity
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.core.view.WindowCompat
 
 private val LightColors = lightColorScheme(
-    primary = Pine,
+    primary = AccentBlue,
     onPrimary = Color.White,
-    primaryContainer = Mist,
-    onPrimaryContainer = Ink,
-    secondary = Clay,
+    primaryContainer = LightSecondaryGrouped,
+    onPrimaryContainer = LightLabelPrimary,
+    secondary = LightLabelSecondary,
     onSecondary = Color.White,
-    secondaryContainer = Color(0xFFF3D8CC),
-    onSecondaryContainer = Ink,
-    tertiary = Gold,
-    onTertiary = Ink,
-    background = Sand,
-    onBackground = Ink,
-    surface = Sand,
-    onSurface = Ink,
-    surfaceVariant = Color(0xFFE8E4DE),
-    onSurfaceVariant = Color(0xFF4A555B),
-    outline = Color(0xFF7A868C),
-    error = ErrorRed,
+    secondaryContainer = LightTertiaryGrouped,
+    onSecondaryContainer = LightLabelPrimary,
+    tertiary = AccentBlue,
+    onTertiary = Color.White,
+    background = LightBackground,
+    onBackground = LightLabelPrimary,
+    surface = LightCard,
+    onSurface = LightLabelPrimary,
+    surfaceVariant = LightSecondaryGrouped,
+    onSurfaceVariant = LightLabelSecondary,
+    outline = LightSeparator,
+    outlineVariant = LightSeparator,
+    error = LightDestructiveRed,
     onError = Color.White
 )
 
 private val DarkColors = darkColorScheme(
-    primary = NightPrimary,
-    onPrimary = Night,
-    primaryContainer = Pine,
-    onPrimaryContainer = Color(0xFFF4E4CF),
-    secondary = NightSecondary,
-    onSecondary = Night,
-    secondaryContainer = Color(0xFF2A3B3A),
-    onSecondaryContainer = Color(0xFFD7EDE4),
-    tertiary = Clay,
+    primary = DarkAccentBlue,
+    onPrimary = Color.White,
+    primaryContainer = DarkSecondaryGrouped,
+    onPrimaryContainer = DarkLabelPrimary,
+    secondary = DarkLabelSecondary,
+    onSecondary = Color.White,
+    secondaryContainer = DarkTertiaryGrouped,
+    onSecondaryContainer = DarkLabelPrimary,
+    tertiary = DarkAccentBlue,
     onTertiary = Color.White,
-    background = Night,
-    onBackground = Color(0xFFE8EEF0),
-    surface = NightSurface,
-    onSurface = Color(0xFFE8EEF0),
-    surfaceVariant = CardDark,
-    onSurfaceVariant = Color(0xFFB7C2C7),
-    outline = Color(0xFF8A969C),
-    error = Color(0xFFFFB4AB),
-    onError = Color(0xFF690005)
+    background = DarkBackground,
+    onBackground = DarkLabelPrimary,
+    surface = DarkCard,
+    onSurface = DarkLabelPrimary,
+    surfaceVariant = DarkSecondaryGrouped,
+    onSurfaceVariant = DarkLabelSecondary,
+    outline = DarkSeparator,
+    outlineVariant = DarkSeparator,
+    error = DarkDestructiveRed,
+    onError = Color.White
+)
+
+private val LightColorTokens = GalleryColors(
+    background = LightBackground,
+    groupedBackground = LightGroupedBackground,
+    surfaceCard = LightCard,
+    secondaryGrouped = LightSecondaryGrouped,
+    tertiaryGrouped = LightTertiaryGrouped,
+    labelPrimary = LightLabelPrimary,
+    labelSecondary = LightLabelSecondary,
+    labelTertiary = LightLabelTertiary,
+    separator = LightSeparator,
+    accent = AccentBlue,
+    destructive = LightDestructiveRed,
+    barBackground = LightBarBackground
+)
+
+private val DarkColorTokens = GalleryColors(
+    background = DarkBackground,
+    groupedBackground = DarkGroupedBackground,
+    surfaceCard = DarkCard,
+    secondaryGrouped = DarkSecondaryGrouped,
+    tertiaryGrouped = DarkTertiaryGrouped,
+    labelPrimary = DarkLabelPrimary,
+    labelSecondary = DarkLabelSecondary,
+    labelTertiary = DarkLabelTertiary,
+    separator = DarkSeparator,
+    accent = DarkAccentBlue,
+    destructive = DarkDestructiveRed,
+    barBackground = DarkBarBackground
 )
 
 @Composable
 fun SmartGalleryTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
-    dynamicColor: Boolean = true,
+    dynamicColor: Boolean = false,
     content: @Composable () -> Unit
 ) {
-    val colorScheme = when {
-        dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
-            val context = LocalContext.current
-            if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+    val colorScheme = if (darkTheme) DarkColors else LightColors
+    val galleryColors = if (darkTheme) DarkColorTokens else LightColorTokens
+
+    val view = LocalView.current
+    if (!view.isInEditMode) {
+        SideEffect {
+            val window = (view.context as? Activity)?.window
+            if (window != null) {
+                val insetsController = WindowCompat.getInsetsController(window, view)
+                insetsController.isAppearanceLightStatusBars = !darkTheme
+                insetsController.isAppearanceLightNavigationBars = !darkTheme
+            }
         }
-        darkTheme -> DarkColors
-        else -> LightColors
     }
-    MaterialTheme(
-        colorScheme = colorScheme,
-        typography = SmartGalleryTypography,
-        content = content
-    )
+
+    CompositionLocalProvider(LocalGalleryColors provides galleryColors) {
+        MaterialTheme(
+            colorScheme = colorScheme,
+            typography = SmartGalleryTypography,
+            content = content
+        )
+    }
 }

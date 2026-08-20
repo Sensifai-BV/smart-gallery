@@ -202,9 +202,14 @@
     <string name="content_desc_back">Zurück</string>
     <string name="content_desc_zoom">Zum Zoomen zusammenziehen</string>
     <string name="settings_title">Einstellungen</string>
+    <string name="settings_privacy_title">Datenschutz &amp; Intelligenz auf dem Gerät</string>
     <string name="settings_privacy">Die gesamte Analyse bleibt auf diesem Gerät. Modelle senden niemals Pixel vom Gerät.</string>
+    <string name="settings_hide_duplicates">Duplikate ausblenden</string>
+    <string name="settings_hide_duplicates_subtitle">Nur Hauptfotos auf der Zeitleiste anzeigen</string>
+    <string name="settings_maintenance">Wartung</string>
     <string name="settings_reindex">Bibliothek neu indexieren</string>
     <string name="settings_reindex_body">MediaStore erneut scannen und ausstehende Inferenz ausführen.</string>
     <string name="reclassify">Neu klassifizieren</string>
+    <string name="settings_reclassify_body">Intelligente Alben, Szenen und Tags für indexierte Medien neu bewerten.</string>
     <string name="cd_bottom_nav">Primär</string>
 </resources>

@@ -202,9 +202,14 @@
     <string name="content_desc_back">返回</string>
     <string name="content_desc_zoom">双指缩放</string>
     <string name="settings_title">设置</string>
+    <string name="settings_privacy_title">隐私与端侧智能</string>
     <string name="settings_privacy">所有分析都在本机完成。模型绝不会将像素发送到设备外。</string>
+    <string name="settings_hide_duplicates">隐藏重复照片</string>
+    <string name="settings_hide_duplicates_subtitle">仅在时间线上显示主要照片</string>
+    <string name="settings_maintenance">维护</string>
     <string name="settings_reindex">重新索引图库</string>
     <string name="settings_reindex_body">再次扫描 MediaStore 并处理待推理项目。</string>
     <string name="reclassify">重新分类</string>
+    <string name="settings_reclassify_body">重新评估已索引媒体的智能相册、场景和标签。</string>
     <string name="cd_bottom_nav">主导航</string>
 </resources>

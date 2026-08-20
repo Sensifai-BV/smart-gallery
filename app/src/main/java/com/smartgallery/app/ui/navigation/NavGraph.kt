@@ -2,20 +2,47 @@ package com.smartgallery.app.ui.navigation
 
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Collections
+import androidx.compose.material.icons.filled.Photo
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.outlined.Collections
 import androidx.compose.material.icons.outlined.Photo
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Icon
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
@@ -26,14 +53,16 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.smartgallery.app.R
-import com.smartgallery.app.ui.photos.IndexingScreen
 import com.smartgallery.app.ui.categories.CategoriesScreen
 import com.smartgallery.app.ui.categories.CategoryBrowserScreen
 import com.smartgallery.app.ui.categories.PersonBrowserScreen
 import com.smartgallery.app.ui.detail.PhotoDetailScreen
 import com.smartgallery.app.ui.onboarding.PermissionScreen
+import com.smartgallery.app.ui.photos.IndexingScreen
 import com.smartgallery.app.ui.photos.PhotosGridScreen
 import com.smartgallery.app.ui.settings.SettingsScreen
+import com.smartgallery.app.ui.theme.GalleryTypography
+import com.smartgallery.app.ui.theme.LocalGalleryColors
 
 @Composable
 fun SmartGalleryNavGraph(
@@ -41,7 +70,6 @@ fun SmartGalleryNavGraph(
     initialHasPermission: Boolean,
     navController: NavHostController = rememberNavController()
 ) {
-    // If permission already granted, skip onboarding pages entirely and go to Loading/Photos
     val start = if (initialHasPermission) Screen.Indexing.route else Screen.Onboarding.route
     NavHost(
         navController = navController,
@@ -116,42 +144,105 @@ fun SmartGalleryNavGraph(
     }
 }
 
+private data class TabData(
+    val route: String,
+    val selectedIcon: ImageVector,
+    val unselectedIcon: ImageVector,
+    val labelRes: Int
+)
+
 @Composable
 private fun MainScaffold(
     navController: NavHostController,
     selected: String,
-    content: @Composable (androidx.compose.foundation.layout.PaddingValues) -> Unit
+    content: @Composable (PaddingValues) -> Unit
 ) {
     val backStack by navController.currentBackStackEntryAsState()
     val destination = backStack?.destination
-    val tabs = listOf(
-        Triple(Screen.Photos.route, Icons.Outlined.Photo, R.string.nav_photos),
-        Triple(Screen.Categories.route, Icons.Outlined.Collections, R.string.nav_categories),
-        Triple(Screen.Settings.route, Icons.Outlined.Settings, R.string.nav_settings)
-    )
+    val tabs = remember {
+        listOf(
+            TabData(Screen.Photos.route, Icons.Filled.Photo, Icons.Outlined.Photo, R.string.nav_photos),
+            TabData(Screen.Categories.route, Icons.Filled.Collections, Icons.Outlined.Collections, R.string.nav_categories),
+            TabData(Screen.Settings.route, Icons.Filled.Settings, Icons.Outlined.Settings, R.string.nav_settings)
+        )
+    }
+
     Scaffold(
+        modifier = Modifier.fillMaxSize(),
+        containerColor = MaterialTheme.colorScheme.background,
+        contentWindowInsets = WindowInsets(0),
         bottomBar = {
-            NavigationBar {
-                tabs.forEach { (route, icon, label) ->
-                    val selectedTab = destination?.hierarchy?.any { it.route == route } == true || selected == route
-                    NavigationBarItem(
-                        selected = selectedTab,
-                        onClick = {
-                            navController.navigate(route) {
-                                popUpTo(navController.graph.findStartDestination().id) {
-                                    saveState = true
-                                }
-                                launchSingleTop = true
-                                restoreState = true
-                            }
-                        },
-                        icon = { Icon(icon, contentDescription = stringResource(label)) },
-                        label = { Text(stringResource(label)) }
+            val colors = LocalGalleryColors.current
+            val separatorColor = colors.separator
+            val barBg = colors.barBackground
+
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .drawBehind {
+                        drawLine(
+                            color = separatorColor,
+                            start = Offset(0f, 0f),
+                            end = Offset(size.width, 0f),
+                            strokeWidth = 0.5.dp.toPx()
+                        )
+                    }
+                    .background(barBg)
+                    .windowInsetsPadding(
+                        WindowInsets.navigationBars
+                            .union(WindowInsets.displayCutout)
+                            .only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
                     )
+                    .height(49.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxSize(),
+                    horizontalArrangement = Arrangement.SpaceAround,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    tabs.forEach { tab ->
+                        val isSelected = destination?.hierarchy?.any { it.route == tab.route } == true || selected == tab.route
+                        val icon = if (isSelected) tab.selectedIcon else tab.unselectedIcon
+                        val tint = if (isSelected) colors.accent else colors.labelSecondary
+
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(49.dp)
+                                .clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null,
+                                    onClick = {
+                                        navController.navigate(tab.route) {
+                                            popUpTo(navController.graph.findStartDestination().id) {
+                                                saveState = true
+                                            }
+                                            launchSingleTop = true
+                                            restoreState = true
+                                        }
+                                    }
+                                ),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
+                        ) {
+                            Icon(
+                                imageVector = icon,
+                                contentDescription = stringResource(tab.labelRes),
+                                tint = tint,
+                                modifier = Modifier.size(24.dp)
+                            )
+                            Text(
+                                text = stringResource(tab.labelRes),
+                                style = GalleryTypography.Caption2,
+                                color = tint,
+                                modifier = Modifier.padding(top = 2.dp)
+                            )
+                        }
+                    }
                 }
             }
         }
-    ) { padding ->
-        content(padding)
+    ) { scaffoldPadding ->
+        content(scaffoldPadding)
     }
 }

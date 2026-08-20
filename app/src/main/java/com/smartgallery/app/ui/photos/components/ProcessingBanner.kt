@@ -3,28 +3,32 @@ package com.smartgallery.app.ui.photos.components
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.smartgallery.app.R
 import com.smartgallery.app.core.model.IndexingProgress
+import com.smartgallery.app.ui.theme.GalleryTypography
+import com.smartgallery.app.ui.theme.LocalGalleryColors
 
 @Composable
 fun ProcessingBanner(
@@ -33,25 +37,29 @@ fun ProcessingBanner(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val colors = LocalGalleryColors.current
     AnimatedVisibility(
         visible = visible && (progress.isRunning || progress.pending > 0),
         enter = expandVertically(),
         exit = shrinkVertically(),
         modifier = modifier
     ) {
-        Surface(
-            tonalElevation = 2.dp,
-            color = MaterialTheme.colorScheme.surfaceVariant,
-            modifier = Modifier.fillMaxWidth()
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 4.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(colors.secondaryGrouped)
         ) {
-            Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
+            Column(modifier = Modifier.padding(12.dp)) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     CircularProgressIndicator(
                         modifier = Modifier.size(16.dp),
-                        strokeWidth = 2.dp
+                        strokeWidth = 2.dp,
+                        color = colors.accent
                     )
                     Column(modifier = Modifier.weight(1f)) {
                         val statusText = when {
@@ -65,24 +73,38 @@ fun ProcessingBanner(
                                 progress.percent
                             )
                         }
-                        Text(statusText, style = MaterialTheme.typography.labelLarge)
+                        Text(
+                            text = statusText,
+                            style = GalleryTypography.FootnoteMedium,
+                            color = colors.labelPrimary
+                        )
                         if (progress.unlocked && progress.remaining > 0) {
                             Text(
                                 text = stringResource(R.string.indexing_unlock_ready),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                style = GalleryTypography.Caption1,
+                                color = colors.labelSecondary,
+                                modifier = Modifier.padding(top = 2.dp)
                             )
                         }
                     }
-                    IconButton(onClick = onDismiss) {
+                    Box(
+                        modifier = Modifier
+                            .size(44.dp)
+                            .clickable(onClick = onDismiss),
+                        contentAlignment = Alignment.Center
+                    ) {
                         Icon(
                             imageVector = Icons.Outlined.Close,
-                            contentDescription = stringResource(R.string.dismiss)
+                            contentDescription = stringResource(R.string.dismiss),
+                            tint = colors.labelSecondary,
+                            modifier = Modifier.size(16.dp)
                         )
                     }
                 }
                 LinearProgressIndicator(
                     progress = { progress.percent / 100f },
+                    color = colors.accent,
+                    trackColor = colors.tertiaryGrouped,
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(top = 8.dp)

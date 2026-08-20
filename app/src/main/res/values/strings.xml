@@ -202,9 +202,14 @@
     <string name="content_desc_back">Navigate back</string>
     <string name="content_desc_zoom">Pinch to zoom</string>
     <string name="settings_title">Settings</string>
+    <string name="settings_privacy_title">Privacy &amp; On-Device Intelligence</string>
     <string name="settings_privacy">All analysis stays on this device. Models never send pixels off-device.</string>
+    <string name="settings_hide_duplicates">Hide duplicate photos</string>
+    <string name="settings_hide_duplicates_subtitle">Show only primary photos on the timeline</string>
+    <string name="settings_maintenance">Maintenance</string>
     <string name="settings_reindex">Re-index library</string>
     <string name="settings_reindex_body">Scan MediaStore again and re-run pending inference.</string>
     <string name="reclassify">Reclassify</string>
+    <string name="settings_reclassify_body">Re-evaluate smart albums, scenes, and tags for indexed media.</string>
     <string name="cd_bottom_nav">Primary</string>
 </resources>
