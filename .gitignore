@@ -15,3 +15,5 @@ app/schemas
 *.jks
 *.keystore
 .kotlin
+.artifacts/
+.artifacts
