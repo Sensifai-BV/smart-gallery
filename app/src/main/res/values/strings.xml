@@ -61,6 +61,11 @@
     <string name="indexing_subtitle">Private, on-device AI is analyzing your photos and videos to make them searchable.</string>
     <string name="indexing_status">Indexed %1$d of %2$d items</string>
     <string name="indexing_status_empty">Checking your media library…</string>
+    <string name="setup_downloading_models">Downloading AI Models (%1$d%%)</string>
+    <string name="setup_download_failed">Could not download AI models. You can continue offline or retry.</string>
+    <string name="setup_continue_offline">Continue Offline</string>
+    <string name="setup_scanning_library">Scanning media library…</string>
+    <string name="setup_models_ready">AI models ready</string>
     <string name="indexing_browse_anyway">Browse anyway</string>
     <string name="indexing_permission_required">Media access required</string>
     <string name="indexing_permission_body">Smart Gallery needs permission to scan and index your photos locally.</string>

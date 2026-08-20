@@ -60,7 +60,12 @@
     <string name="indexing_title">Uw galerij opbouwen</string>
     <string name="indexing_subtitle">Privé-AI op het apparaat analyseert uw foto\'s en video\'s om ze doorzoekbaar te maken.</string>
     <string name="indexing_status">%1$d van %2$d items geïndexeerd</string>
-    <string name="indexing_status_empty">Uw mediabibliotheek controleren…</string>
+    <string name="indexing_status_empty">Je mediabibliotheek controleren…</string>
+    <string name="setup_downloading_models">AI-modellen downloaden (%1$d%%)</string>
+    <string name="setup_download_failed">Kan AI-modellen niet downloaden. U kunt offline doorgaan of het opnieuw proberen.</string>
+    <string name="setup_continue_offline">Offline doorgaan</string>
+    <string name="setup_scanning_library">Mediabibliotheek scannen…</string>
+    <string name="setup_models_ready">AI-modellen gereed</string>
     <string name="indexing_browse_anyway">Toch bladeren</string>
     <string name="indexing_permission_required">Mediatoegang vereist</string>
     <string name="indexing_permission_body">Smart Gallery heeft toestemming nodig om uw foto\'s lokaal te scannen en te indexeren.</string>

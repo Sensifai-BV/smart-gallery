@@ -59,9 +59,14 @@
     <!-- Indexing / processing -->
     <string name="indexing_title">正在构建您的图库</string>
     <string name="indexing_subtitle">私有的设备端 AI 正在分析您的照片和视频，以使其可被搜索。</string>
-    <string name="indexing_status">已索引 %1$d / %2$d 个项目</string>
-    <string name="indexing_status_empty">正在检查您的媒体库…</string>
-    <string name="indexing_browse_anyway">仍然浏览</string>
+    <string name="indexing_status">已索引 %1$d / %2$d 项</string>
+    <string name="indexing_status_empty">正在检查媒体库…</string>
+    <string name="setup_downloading_models">正在下载 AI 模型 (%1$d%%)</string>
+    <string name="setup_download_failed">无法下载 AI 模型。您可以离线继续或重试。</string>
+    <string name="setup_continue_offline">离线继续</string>
+    <string name="setup_scanning_library">正在扫描媒体库…</string>
+    <string name="setup_models_ready">AI 模型就绪</string>
+    <string name="indexing_browse_anyway">直接浏览</string>
     <string name="indexing_permission_required">需要媒体访问权限</string>
     <string name="indexing_permission_body">Smart Gallery 需要权限才能在本地扫描和索引您的照片。</string>
     <string name="indexing_grant_access">授予权限</string>

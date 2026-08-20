@@ -60,7 +60,12 @@
     <string name="indexing_title">Création de votre galerie</string>
     <string name="indexing_subtitle">L\'IA privée sur l\'appareil analyse vos photos et vidéos pour les rendre consultables.</string>
     <string name="indexing_status">%1$d éléments sur %2$d indexés</string>
-    <string name="indexing_status_empty">Vérification de votre médiathèque…</string>
+    <string name="indexing_status_empty">Vérification de la bibliothèque média…</string>
+    <string name="setup_downloading_models">Téléchargement des modèles IA (%1$d%%)</string>
+    <string name="setup_download_failed">Impossible de télécharger les modèles IA. Vous pouvez continuer hors ligne ou réessayer.</string>
+    <string name="setup_continue_offline">Continuer hors ligne</string>
+    <string name="setup_scanning_library">Analyse de la bibliothèque multimédia…</string>
+    <string name="setup_models_ready">Modèles IA prêts</string>
     <string name="indexing_browse_anyway">Parcourir quand même</string>
     <string name="indexing_permission_required">Accès aux médias requis</string>
     <string name="indexing_permission_body">Smart Gallery a besoin d\'une autorisation pour numériser et indexer vos photos localement.</string>
