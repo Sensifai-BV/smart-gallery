@@ -2,6 +2,8 @@
 <resources>
     <string name="app_name">Smart Gallery</string>
     <string name="app_tagline">Galerie photo IA 100 % locale et privée</string>
+
+    <!-- Onboarding & permissions -->
     <string name="onboarding_title">Vos photos restent sur cet appareil</string>
     <string name="onboarding_subtitle">Smart Gallery analyse les images entièrement sur l’appareil. Rien n’est envoyé. Visages, objets, texte et lieux ne quittent jamais votre téléphone.</string>
     <string name="onboarding_privacy_title">100 % privé</string>
@@ -28,12 +30,16 @@
     <string name="get_started">Commencer</string>
     <string name="skip">Passer</string>
     <string name="next">Suivant</string>
+
+    <!-- Navigation -->
     <string name="nav_photos">Photos</string>
     <string name="nav_categories">Albums</string>
     <string name="nav_search">Recherche</string>
     <string name="nav_settings">Réglages</string>
     <string name="back">Retour</string>
     <string name="close">Fermer</string>
+
+    <!-- Search -->
     <string name="search_placeholder">Rechercher photos, lieux, personnes, texte…</string>
     <string name="search_hint">Essayez « plage », « reçu » ou « juin 2025 »</string>
     <string name="search_clear">Effacer la recherche</string>
@@ -49,6 +55,8 @@
     <string name="search_filter_people">Personnes</string>
     <string name="search_filter_places">Lieux</string>
     <string name="search_results_count">%1$d résultats</string>
+
+    <!-- Indexing / processing -->
     <string name="indexing_title">Création de votre galerie</string>
     <string name="indexing_subtitle">L\'IA privée sur l\'appareil analyse vos photos et vidéos pour les rendre consultables.</string>
     <string name="indexing_status">%1$d éléments sur %2$d indexés</string>
@@ -70,46 +78,51 @@
     <string name="failed_badge">Échec</string>
     <string name="indexed_badge">Indexé</string>
     <string name="dismiss">Fermer</string>
+
+    <!-- Dates -->
     <string name="date_today">Aujourd’hui</string>
     <string name="date_yesterday">Hier</string>
     <string name="date_this_week">Cette semaine</string>
     <string name="date_last_week">La semaine dernière</string>
     <string name="date_this_month">Ce mois-ci</string>
     <string name="date_unknown">Date inconnue</string>
+
+    <!-- Categories / Static Albums -->
     <string name="categories_title">Albums intelligents</string>
-    <string name="categories_people">Personnes et visages</string>
-    <string name="categories_objects">Objets et scènes</string>
-    <string name="categories_documents">Documents et reçus</string>
+    <string name="categories_people">Personnes</string>
+    <string name="categories_objects">Objets</string>
+    <string name="categories_documents">Documents</string>
     <string name="categories_places">Lieux</string>
     <string name="categories_see_all">Tout voir</string>
     <string name="categories_empty">Les catégories apparaissent après l’indexation des premières photos.</string>
-    <string name="category_vehicles">Véhicules</string>
+    <string name="category_people">Personnes</string>
+    <string name="category_portraits">Portraits</string>
     <string name="category_animals">Animaux</string>
+    <string name="category_vehicles">Véhicules</string>
     <string name="category_food">Nourriture</string>
-    <string name="category_architecture">Architecture</string>
     <string name="category_nature">Nature</string>
+    <string name="category_landscapes">Paysages</string>
     <string name="category_travel">Voyage</string>
-    <string name="category_screenshots">Captures d’écran</string>
     <string name="category_documents">Documents</string>
     <string name="category_receipts">Reçus</string>
-    <string name="category_memes">Memes</string>
-    <string name="category_fun">Divertissement</string>
-    <string name="category_videos">Vidéos</string>
-    <string name="category_portraits">Portraits</string>
-    <string name="category_landscapes">Paysages</string>
-    <string name="category_ids">Pièces d’identité &amp; cartes</string>
-    <string name="category_fashion">Mode &amp; style</string>
+    <string name="category_screenshots">Captures d’écran</string>
     <string name="category_chats">Chats</string>
+    <string name="category_memes">Memes</string>
+    <string name="category_fashion">Mode</string>
     <string name="category_classroom">Salle de classe</string>
-    <string name="category_whiteboard">Tableau blanc</string>
+    <string name="category_architecture">Architecture</string>
+    <string name="category_videos">Vidéos</string>
     <string name="category_wallpapers">Fonds d\'écran</string>
+    <string name="category_fun">Divertissement</string>
+    <string name="category_ids">Pièces d’identité &amp; cartes</string>
+    <string name="category_whiteboard">Tableau blanc</string>
     <string name="category_exam_paper">Examen et devoirs</string>
     <string name="category_bank_transfer">Virement bancaire</string>
-    <string name="category_other">Autre</string>
+    <string name="album_memes">Memes</string>
+    <string name="album_duplicates">Doublons</string>
+    <string name="tag_screenshot">Capture d\'écran</string>
     <string name="albums_keys_section">Clés</string>
     <string name="tagged_with">Marqué avec %1$s</string>
-    <string name="unlabeled">Sans étiquette</string>
-    <string name="category_people">Personnes</string>
     <string name="category_unknown_person">Personne %1$d</string>
     <string name="category_unnamed_person">Personne sans nom</string>
     <string name="category_item_count">%1$d éléments</string>
@@ -119,12 +132,17 @@
     <string name="cancel">Annuler</string>
     <string name="unknown_place">Lieu inconnu</string>
 
-    <!-- People Naming & Groups -->
+    <!-- People Naming & Groups & Merging -->
+    <string name="who_is_this">Qui est-ce ?</string>
     <string name="who_is_this_person">Qui est cette personne ?</string>
     <string name="who_is_this_person_body">%1$d photos</string>
     <string name="not_a_person">Pas une personne</string>
     <string name="skip_for_now">Ignorer pour l\'instant</string>
     <string name="name_saved">Nom enregistré</string>
+    <string name="merge_people_title">Fusionner les personnes ?</string>
+    <string name="merge_people_body">Une autre personne porte déjà le nom \"%1$s\". Souhaitez-vous fusionner ces photos ou les garder séparées ?</string>
+    <string name="merge_people_confirm">Fusionner</string>
+    <string name="merge_people_keep_separate">Garder séparé</string>
     <string name="who_are_these_people">Qui sont ces personnes ensemble ?</string>
     <string name="who_are_these_people_body">%1$s</string>
     <string name="group_family">Famille</string>
@@ -134,13 +152,14 @@
     <string name="group_classmates">Camarades de classe</string>
     <string name="group_couple">Couple</string>
     <string name="group_team">Équipe</string>
-    <string name="group_other">Autre</string>
     <string name="group_custom_hint">Ou saisissez un nom de groupe personnalisé…</string>
     <string name="albums_people_groups">Groupes</string>
     <string name="people_group_label_title">Groupe</string>
     <string name="edit_group">Modifier le groupe</string>
     <string name="set_group">Définir le groupe</string>
     <string name="detail_primary_key">Concept principal</string>
+
+    <!-- Detail -->
     <string name="detail_info">Infos</string>
     <string name="detail_exif">Métadonnées EXIF</string>
     <string name="detail_ai">Analyses IA</string>
@@ -164,6 +183,12 @@
     <string name="detail_share">Partager</string>
     <string name="detail_open_map">Ouvrir dans les cartes</string>
     <string name="not_available">—</string>
+    <string name="add_tag">Ajouter un tag</string>
+    <string name="add_tag_hint">Nom du tag</string>
+    <string name="remove_tag">Supprimer le tag</string>
+    <string name="keep_duplicate">Garder celle-ci</string>
+
+    <!-- Settings / empty / errors -->
     <string name="empty_library_title">Aucune photo pour le moment</string>
     <string name="empty_library_body">Les photos stockées sur cet appareil apparaîtront ici après l’autorisation d’accès aux médias.</string>
     <string name="retry">Réessayer</string>
@@ -180,5 +205,6 @@
     <string name="settings_privacy">Toute l’analyse reste sur cet appareil. Les modèles n’envoient jamais de pixels hors appareil.</string>
     <string name="settings_reindex">Réindexer la bibliothèque</string>
     <string name="settings_reindex_body">Relancer le scan MediaStore et l’inférence en attente.</string>
+    <string name="reclassify">Reclassifier</string>
     <string name="cd_bottom_nav">Principal</string>
 </resources>

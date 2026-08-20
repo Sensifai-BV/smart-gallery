@@ -29,8 +29,16 @@ class UserPreferences @Inject constructor(
         prefs[SKIPPED_CLUSTERS]?.mapNotNull { it.toLongOrNull() }?.toSet() ?: emptySet()
     }
 
+    val hideDuplicatesOnTimeline: Flow<Boolean> = context.dataStore.data.map { prefs ->
+        prefs[HIDE_DUPLICATES] ?: true // Default true
+    }
+
     suspend fun setOnboardingComplete() {
         context.dataStore.edit { it[ONBOARDING] = true }
+    }
+
+    suspend fun setHideDuplicatesOnTimeline(hide: Boolean) {
+        context.dataStore.edit { it[HIDE_DUPLICATES] = hide }
     }
 
     suspend fun skipFaceCluster(clusterId: Long) {
@@ -63,5 +71,6 @@ class UserPreferences @Inject constructor(
         private val ONBOARDING = booleanPreferencesKey("onboarding_complete")
         private val RECENTS = stringSetPreferencesKey("recent_searches")
         private val SKIPPED_CLUSTERS = stringSetPreferencesKey("skipped_face_clusters")
+        private val HIDE_DUPLICATES = booleanPreferencesKey("hide_duplicates_timeline")
     }
 }

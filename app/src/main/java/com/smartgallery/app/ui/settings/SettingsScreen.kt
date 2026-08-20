@@ -2,11 +2,16 @@ package com.smartgallery.app.ui.settings
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -27,6 +32,10 @@ class SettingsViewModel @Inject constructor(
     private val repository: MediaRepository
 ) : ViewModel() {
     fun reindex() {
+        viewModelScope.launch { repository.startIndexing(force = true) }
+    }
+
+    fun reclassify() {
         viewModelScope.launch { repository.reclassify() }
     }
 }
@@ -54,11 +63,15 @@ fun SettingsScreen(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)
         )
-        Button(
-            onClick = viewModel::reindex,
-            modifier = Modifier.padding(20.dp)
-        ) {
-            Text(stringResource(R.string.settings_reindex))
+        Spacer(Modifier.height(12.dp))
+        Row(modifier = Modifier.padding(horizontal = 20.dp)) {
+            Button(onClick = viewModel::reindex) {
+                Text(stringResource(R.string.settings_reindex))
+            }
+            Spacer(Modifier.width(12.dp))
+            OutlinedButton(onClick = viewModel::reclassify) {
+                Text(stringResource(R.string.reclassify))
+            }
         }
     }
 }

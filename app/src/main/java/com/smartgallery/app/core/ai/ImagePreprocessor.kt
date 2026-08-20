@@ -168,11 +168,12 @@ class ImagePreprocessor @Inject constructor() {
     }
 
     data class Letterboxed(
-        val bitmap: Bitmap,
+        val bitmap: Bitmap? = null,
         val scale: Float,
         val padX: Float,
         val padY: Float
     )
+
 
     companion object {
         val IMAGENET_MEAN = floatArrayOf(0.485f, 0.456f, 0.406f)

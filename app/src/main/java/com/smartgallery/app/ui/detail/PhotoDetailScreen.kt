@@ -3,6 +3,7 @@ package com.smartgallery.app.ui.detail
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,16 +20,21 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.InputChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -49,7 +55,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.launch
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -62,9 +67,11 @@ import com.smartgallery.app.R
 import com.smartgallery.app.core.model.MediaItem
 import com.smartgallery.app.core.model.ProcessingStatus
 import com.smartgallery.app.data.repository.MediaRepository
+import com.smartgallery.app.ui.photos.components.MultiPersonGroupDialog
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 import java.text.DateFormat
 import java.util.Date
 import java.util.Locale
@@ -86,6 +93,14 @@ class PhotoDetailViewModel @Inject constructor(
     fun updatePeopleGroup(label: String?) {
         viewModelScope.launch { repository.updatePeopleGroupLabel(mediaId, label) }
     }
+
+    fun addTag(tag: String) {
+        viewModelScope.launch { repository.addTag(mediaId, tag) }
+    }
+
+    fun removeTag(tag: String) {
+        viewModelScope.launch { repository.removeTag(mediaId, tag) }
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -99,6 +114,7 @@ fun PhotoDetailScreen(
     var showInfo by remember { mutableStateOf(false) }
     var showGroupDialog by remember { mutableStateOf(false) }
     var renameFaceTarget by remember { mutableStateOf<Pair<Long, String>?>(null) }
+    var showAddTagDialog by remember { mutableStateOf(false) }
     var scale by remember { mutableFloatStateOf(1f) }
     var offset by remember { mutableStateOf(Offset.Zero) }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
@@ -190,7 +206,7 @@ fun PhotoDetailScreen(
 
     if (showGroupDialog) {
         item?.let { media ->
-            com.smartgallery.app.ui.photos.components.MultiPersonGroupDialog(
+            MultiPersonGroupDialog(
                 faces = media.detectedFaces,
                 initialLabel = media.peopleGroupLabel,
                 onConfirm = { groupName ->
@@ -202,13 +218,41 @@ fun PhotoDetailScreen(
         }
     }
 
+    if (showAddTagDialog) {
+        var newTagText by remember { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = { showAddTagDialog = false },
+            title = { Text(stringResource(R.string.add_tag)) },
+            text = {
+                OutlinedTextField(
+                    value = newTagText,
+                    onValueChange = { newTagText = it },
+                    label = { Text(stringResource(R.string.add_tag_hint)) },
+                    singleLine = true
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val trimmed = newTagText.trim()
+                    if (trimmed.isNotBlank()) {
+                        viewModel.addTag(trimmed)
+                    }
+                    showAddTagDialog = false
+                }) { Text(stringResource(R.string.save)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showAddTagDialog = false }) { Text(stringResource(R.string.cancel)) }
+            }
+        )
+    }
+
     renameFaceTarget?.let { (clusterId, initialName) ->
         var draft by remember(clusterId) { mutableStateOf(initialName) }
-        androidx.compose.material3.AlertDialog(
+        AlertDialog(
             onDismissRequest = { renameFaceTarget = null },
             title = { Text(stringResource(R.string.rename_person)) },
             text = {
-                androidx.compose.material3.OutlinedTextField(
+                OutlinedTextField(
                     value = draft,
                     onValueChange = { draft = it },
                     label = { Text(stringResource(R.string.rename_person_hint)) },
@@ -216,7 +260,7 @@ fun PhotoDetailScreen(
                 )
             },
             confirmButton = {
-                androidx.compose.material3.TextButton(onClick = {
+                TextButton(onClick = {
                     val trimmed = draft.trim()
                     if (trimmed.isNotEmpty()) {
                         viewModel.renamePerson(clusterId, trimmed)
@@ -225,7 +269,7 @@ fun PhotoDetailScreen(
                 }) { Text(stringResource(R.string.save)) }
             },
             dismissButton = {
-                androidx.compose.material3.TextButton(onClick = { renameFaceTarget = null }) {
+                TextButton(onClick = { renameFaceTarget = null }) {
                     Text(stringResource(R.string.cancel))
                 }
             }
@@ -244,7 +288,9 @@ fun PhotoDetailScreen(
                 MetadataSheet(
                     media = media,
                     onRenameFace = { clusterId, currentName -> renameFaceTarget = clusterId to currentName },
-                    onEditGroup = { showGroupDialog = true }
+                    onEditGroup = { showGroupDialog = true },
+                    onAddTag = { showAddTagDialog = true },
+                    onRemoveTag = viewModel::removeTag
                 )
             }
         }
@@ -256,7 +302,9 @@ fun PhotoDetailScreen(
 private fun MetadataSheet(
     media: MediaItem,
     onRenameFace: (Long, String) -> Unit,
-    onEditGroup: () -> Unit
+    onEditGroup: () -> Unit,
+    onAddTag: () -> Unit,
+    onRemoveTag: (String) -> Unit
 ) {
     val context = LocalContext.current
     val clipboardManager = LocalClipboardManager.current
@@ -313,8 +361,10 @@ private fun MetadataSheet(
                 modifier = Modifier.padding(top = 8.dp)
             )
         } else {
-            MetaRow(stringResource(R.string.detail_primary_key), media.primaryKey ?: stringResource(R.string.not_available))
-            
+            if (!media.primaryKey.isNullOrBlank()) {
+                MetaRow(stringResource(R.string.detail_primary_key), media.primaryKey)
+            }
+
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -379,13 +429,33 @@ private fun MetadataSheet(
                     label = { Text(stringResource(android.R.string.copy)) }
                 )
             }
-            if (media.tags.isNotEmpty()) {
-                Text(stringResource(R.string.detail_tags), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 8.dp))
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    media.tags.forEach { tag ->
-                        AssistChip(onClick = {}, label = { Text(tag) })
-                    }
+
+            Text(stringResource(R.string.detail_tags), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 8.dp))
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                media.tags.forEach { tag ->
+                    InputChip(
+                        selected = false,
+                        onClick = {},
+                        label = { Text(tag) },
+                        trailingIcon = {
+                            Icon(
+                                Icons.Outlined.Close,
+                                contentDescription = stringResource(R.string.remove_tag),
+                                modifier = Modifier.clickable { onRemoveTag(tag) }
+                            )
+                        }
+                    )
                 }
+                AssistChip(
+                    onClick = onAddTag,
+                    label = { Text(stringResource(R.string.add_tag)) },
+                    leadingIcon = {
+                        Icon(Icons.Outlined.Add, contentDescription = null)
+                    }
+                )
             }
         }
         Spacer(Modifier.height(24.dp))

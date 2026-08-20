@@ -14,32 +14,36 @@ class SmartCategoryClassifier @Inject constructor(
 ) {
 
     fun families(signals: List<CategorySignal>): List<CategoryBucket> {
-        val familyDefs = linkedMapOf(
-            "people" to "category_people",
-            "animals" to "category_animals",
-            "vehicles" to "category_vehicles",
-            "food" to "category_food",
-            "nature" to "category_nature",
-            "travel" to "category_travel",
-            "documents" to "category_documents",
-            "screenshots" to "category_screenshots",
-            "wallpapers" to "category_wallpapers",
-            "memes" to "category_memes",
-            "videos" to "category_videos",
-            "portraits" to "category_portraits",
-            "landscapes" to "category_landscapes",
-            "chats" to "category_chats",
-            "classroom" to "category_classroom",
-            "fashion" to "category_fashion"
+        val staticDefs = linkedMapOf(
+            AlbumTaxonomy.PEOPLE to "category_people",
+            AlbumTaxonomy.PORTRAITS to "category_portraits",
+            AlbumTaxonomy.ANIMALS to "category_animals",
+            AlbumTaxonomy.VEHICLES to "category_vehicles",
+            AlbumTaxonomy.FOOD to "category_food",
+            AlbumTaxonomy.NATURE to "category_nature",
+            AlbumTaxonomy.LANDSCAPES to "category_landscapes",
+            AlbumTaxonomy.TRAVEL to "category_travel",
+            AlbumTaxonomy.DOCUMENTS to "category_documents",
+            AlbumTaxonomy.RECEIPTS to "category_receipts",
+            AlbumTaxonomy.SCREENSHOTS to "category_screenshots",
+            AlbumTaxonomy.CHATS to "category_chats",
+            AlbumTaxonomy.MEMES to "category_memes",
+            AlbumTaxonomy.FASHION to "category_fashion",
+            AlbumTaxonomy.CLASSROOM to "category_classroom",
+            AlbumTaxonomy.ARCHITECTURE to "category_architecture",
+            AlbumTaxonomy.VIDEOS to "category_videos",
+            AlbumTaxonomy.WALLPAPERS to "category_wallpapers",
+            AlbumTaxonomy.FUN to "category_fun",
+            AlbumTaxonomy.IDS to "category_ids"
         )
-        
+
         val out = ArrayList<CategoryBucket>()
-        
-        for ((key, hint) in familyDefs) {
+
+        for ((key, hint) in staticDefs) {
             val matches = signals.filter { signal ->
                 MediaMappers.decodeStringList(signal.staticCategoriesJson).any { it.equals(key, ignoreCase = true) }
             }
-            
+
             if (matches.isNotEmpty()) {
                 out += CategoryBucket(
                     key = key,
@@ -56,28 +60,28 @@ class SmartCategoryClassifier @Inject constructor(
     fun keys(signals: List<CategorySignal>): List<CategoryBucket> {
         val grouped = signals.filter {
             !it.primaryKey.isNullOrBlank() &&
-            it.primaryKey !in MediaObjectIndexer.BANNED_KEYS &&
-            (it.primaryScore == null || it.primaryScore >= 0.22f)
+                    it.primaryKey !in MediaObjectIndexer.BANNED_KEYS &&
+                    it.primaryKey !in AlbumTaxonomy.ALL_ALBUMS
         }
             .groupBy { it.primaryKey!! }
-            .filter { it.value.isNotEmpty() }
+            .filter { it.value.size >= 3 } // Dynamic albums shown when count >= 3
             .toList()
             .sortedByDescending { it.second.size }
 
         val lang = Locale.getDefault().language
-        
+
         return grouped.map { (key, items) ->
-            val localized = assets.keyLabels[key]?.get(lang) ?: 
-                            assets.keyLabels[key]?.get("en") ?: 
-                            key.replaceFirstChar { it.uppercase() }
-            
+            val localized = assets.keyLabels[key]?.get(lang) ?:
+            assets.keyLabels[key]?.get("en") ?:
+            key.replaceFirstChar { it.uppercase() }
+
             CategoryBucket(
                 key = key,
                 titleResHint = key,
                 localizedTitle = localized,
                 itemCount = items.size,
                 coverUriString = items.first().uriString,
-                kind = CategoryKind.OBJECTS
+                kind = CategoryKind.KEYS
             )
         }
     }

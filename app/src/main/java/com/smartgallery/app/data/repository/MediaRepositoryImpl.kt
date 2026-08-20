@@ -3,6 +3,8 @@ package com.smartgallery.app.data.repository
 import com.smartgallery.app.core.database.MediaMappers
 import com.smartgallery.app.core.database.dao.MediaDao
 import com.smartgallery.app.core.database.entity.IndexingStateEntity
+import com.smartgallery.app.core.database.entity.TagEntity
+import com.smartgallery.app.core.database.util.VectorMath
 import com.smartgallery.app.core.mediastore.MediaStoreScanner
 import com.smartgallery.app.core.model.CategoryBucket
 import com.smartgallery.app.core.model.FaceCluster
@@ -12,7 +14,10 @@ import com.smartgallery.app.core.model.ProcessingStatus
 import com.smartgallery.app.core.model.SearchFilters
 import com.smartgallery.app.core.model.SearchResult
 import com.smartgallery.app.core.worker.IndexingScheduler
+import com.smartgallery.app.domain.categories.MediaObjectIndexer
 import com.smartgallery.app.domain.categories.SmartCategoryClassifier
+import com.smartgallery.app.domain.duplicates.DuplicateDetector
+import com.smartgallery.app.domain.duplicates.DuplicateGroup
 import com.smartgallery.app.domain.search.HybridSearchEngine
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -21,7 +26,9 @@ import kotlinx.coroutines.flow.map
 import androidx.paging.Pager
 import androidx.paging.PagingConfig
 import androidx.paging.PagingData
+import androidx.paging.filter
 import androidx.paging.map
+import java.util.Locale
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -40,15 +47,25 @@ class MediaRepositoryImpl @Inject constructor(
     }
 
     override fun observePagedMedia(): Flow<PagingData<MediaItem>> {
-        return Pager(
-            config = PagingConfig(
-                pageSize = 60,
-                prefetchDistance = 120,
-                enablePlaceholders = true
-            ),
-            pagingSourceFactory = { dao.getPagingSource() }
-        ).flow.map { pagingData ->
+        return combine(
+            Pager(
+                config = PagingConfig(
+                    pageSize = 60,
+                    prefetchDistance = 120,
+                    enablePlaceholders = true
+                ),
+                pagingSourceFactory = { dao.getPagingSource() }
+            ).flow,
+            preferences.hideDuplicatesOnTimeline,
+            observeDuplicateGroups()
+        ) { pagingData, hideDuplicates, duplicateGroups ->
+            val nonPrimaryIds = if (hideDuplicates) {
+                duplicateGroups.flatMap { it.memberIds.filter { id -> id != it.primaryId } }.toSet()
+            } else {
+                emptySet()
+            }
             pagingData.map(MediaMappers::toDomain)
+                .filter { item -> item.id !in nonPrimaryIds }
         }
     }
 
@@ -66,7 +83,7 @@ class MediaRepositoryImpl @Inject constructor(
                     it,
                     objects = objects.map { o -> com.smartgallery.app.core.model.DetectedObject(o.label, o.confidence, o.xMin, o.yMin, o.xMax, o.yMax) },
                     tags = tags.map { t -> t.tagName },
-                    faces = observations.map { f -> 
+                    faces = observations.map { f ->
                         com.smartgallery.app.core.model.DetectedFace(
                             clusterId = f.clusterId,
                             displayName = f.clusterId?.let { cid -> clusterMap[cid] },
@@ -171,12 +188,76 @@ class MediaRepositoryImpl @Inject constructor(
         return dao.observeByPeopleGroup(label).map { list -> list.map(MediaMappers::toDomain) }
     }
 
+    override fun observeDuplicateGroups(): Flow<List<DuplicateGroup>> {
+        return dao.observeAll().map { entities ->
+            val indexedEntities = entities.filter { it.processingStatus == ProcessingStatus.INDEXED }
+            val items = indexedEntities.map(MediaMappers::toDomain)
+            val dhashes = indexedEntities.mapNotNull { it.phash?.let { h -> it.id to h } }.toMap()
+            val embeddings = indexedEntities.mapNotNull {
+                val emb = VectorMath.bytesToFloatArray(it.embedding)
+                if (emb != null) it.id to emb else null
+            }.toMap()
+
+            DuplicateDetector.findDuplicateGroups(items, dhashes, embeddings)
+        }.distinctUntilChanged()
+    }
+
+    override fun observeDuplicatesMedia(): Flow<List<MediaItem>> {
+        return observeDuplicateGroups().map { groups ->
+            groups.flatMap { it.items }
+        }
+    }
+
     override suspend fun search(query: String, filters: SearchFilters): SearchResult {
         return searchEngine.search(query, filters)
     }
 
     override suspend fun renamePerson(clusterId: Long, name: String) {
-        dao.renameCluster(clusterId, name.trim())
+        val trimmed = name.trim()
+        dao.renameCluster(clusterId, trimmed)
+
+        // Automatically absorb unnamed lookalikes with cosine >= 0.42 (Section 7)
+        val currentCluster = dao.getCluster(clusterId)
+        val currentCentroid = VectorMath.bytesToFloatArray(currentCluster?.centroid)
+        if (currentCluster != null && currentCentroid != null) {
+            val unnamedClusters = dao.getUnnamedUndismissedClusters()
+            for (u in unnamedClusters) {
+                val uCentroid = VectorMath.bytesToFloatArray(u.centroid) ?: continue
+                if (VectorMath.cosineSimilarity(currentCentroid, uCentroid) >= 0.42f) {
+                    val newCount = currentCluster.memberCount + u.memberCount
+                    val mixed = FloatArray(currentCentroid.size) { i ->
+                        (currentCentroid[i] * currentCluster.memberCount + uCentroid[i] * u.memberCount) / newCount
+                    }
+                    VectorMath.l2NormalizeInPlace(mixed)
+                    dao.mergeClusters(u.id, clusterId, VectorMath.floatArrayToBytes(mixed), newCount)
+                }
+            }
+        }
+    }
+
+    override suspend fun checkPersonNameExists(name: String, excludeClusterId: Long): FaceCluster? {
+        val trimmed = name.trim()
+        val match = dao.findClusterByName(trimmed, excludeClusterId)
+        return match?.let(MediaMappers::toCluster)
+    }
+
+    override suspend fun mergePersonClusters(loserClusterId: Long, winnerClusterId: Long) {
+        val loser = dao.getCluster(loserClusterId)
+        val winner = dao.getCluster(winnerClusterId)
+        if (loser != null && winner != null) {
+            val lCentroid = VectorMath.bytesToFloatArray(loser.centroid)
+            val wCentroid = VectorMath.bytesToFloatArray(winner.centroid)
+            val newCount = winner.memberCount + loser.memberCount
+            val mergedCentroid = if (lCentroid != null && wCentroid != null) {
+                val mixed = FloatArray(wCentroid.size) { i ->
+                    (wCentroid[i] * winner.memberCount + lCentroid[i] * loser.memberCount) / newCount
+                }
+                VectorMath.l2NormalizeInPlace(mixed)
+                VectorMath.floatArrayToBytes(mixed)
+            } else winner.centroid
+
+            dao.mergeClusters(loserClusterId, winnerClusterId, mergedCentroid, newCount)
+        }
     }
 
     override suspend fun dismissCluster(clusterId: Long) {
@@ -189,6 +270,18 @@ class MediaRepositoryImpl @Inject constructor(
 
     override suspend fun updatePeopleGroupLabel(mediaId: Long, label: String?) {
         dao.updatePeopleGroupLabel(mediaId, label?.trim()?.takeIf { it.isNotEmpty() })
+    }
+
+    override suspend fun addTag(mediaId: Long, tagName: String) {
+        val trimmed = tagName.trim().lowercase(Locale.US)
+        if (trimmed.isNotBlank() && trimmed !in MediaObjectIndexer.BANNED_KEYS) {
+            dao.insertTag(TagEntity(assetId = mediaId, tagName = trimmed, confidence = 1.0f, source = "user"))
+        }
+    }
+
+    override suspend fun removeTag(mediaId: Long, tagName: String) {
+        val trimmed = tagName.trim().lowercase(Locale.US)
+        dao.deleteTag(mediaId, trimmed)
     }
 
     override suspend fun startIndexing(force: Boolean) {

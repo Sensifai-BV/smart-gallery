@@ -13,6 +13,7 @@ import androidx.work.ForegroundInfo
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import com.smartgallery.app.R
+import com.smartgallery.app.core.ai.ClusterCandidate
 import com.smartgallery.app.core.ai.FaceCrop
 import com.smartgallery.app.core.ai.FaceRecognitionEngine
 import com.smartgallery.app.core.ai.ImagePreprocessor
@@ -20,9 +21,6 @@ import com.smartgallery.app.core.ai.MobileClipEmbedder
 import com.smartgallery.app.core.ai.OcrEngine
 import com.smartgallery.app.core.ai.ThermalBatteryMonitor
 import com.smartgallery.app.core.ai.YoloObjectDetector
-import com.smartgallery.app.domain.categories.MediaObjectIndexer
-import com.smartgallery.app.domain.categories.PhraseBank
-import com.smartgallery.app.domain.categories.TaxonomySignals
 import com.smartgallery.app.core.database.MediaMappers
 import com.smartgallery.app.core.database.dao.MediaDao
 import com.smartgallery.app.core.database.entity.FaceClusterEntity
@@ -37,9 +35,16 @@ import com.smartgallery.app.core.model.DetectedObject
 import com.smartgallery.app.core.model.IndexingProgress
 import com.smartgallery.app.core.model.MediaKind
 import com.smartgallery.app.core.model.ProcessingStatus
+import com.smartgallery.app.domain.categories.AlbumRules
+import com.smartgallery.app.domain.categories.MediaObjectIndexer
+import com.smartgallery.app.domain.categories.PhraseBank
+import com.smartgallery.app.domain.categories.TaxonomySignals
+import com.smartgallery.app.domain.duplicates.DuplicateDetector
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 @HiltWorker
@@ -59,7 +64,8 @@ class MediaIndexingWorker @AssistedInject constructor(
 ) : CoroutineWorker(appContext, params) {
 
     private var lastUpdateMs = 0L
-    private val UPDATE_INTERVAL_MS = 1000L // Throttle notifications to 1Hz
+    private val UPDATE_INTERVAL_MS = 2000L // Throttle notifications (every 2s or 25 items)
+    private val faceMutex = Mutex()
 
     override suspend fun doWork(): Result = withContext(Dispatchers.Default) {
         try {
@@ -68,17 +74,19 @@ class MediaIndexingWorker @AssistedInject constructor(
             } catch (error: Exception) {
                 Log.w(TAG, "Foreground service unavailable", error)
             }
-            
+
             // Warm up AI engines on background thread to trigger lazy loading
-            warmUpEngines()
-            phraseBank.initialize()
-            
-            if (inputData.getBoolean(KEY_RECLASSIFY, false)) {
+            val isReclassify = inputData.getBoolean(KEY_RECLASSIFY, false)
+            phraseBank.initialize(forceRecompute = isReclassify)
+
+            if (isReclassify) {
                 processReclassify()
             } else {
                 ingestMediaStore()
                 processPending()
             }
+
+            consolidateClusters()
             persistProgress(isRunning = false, force = true)
             Result.success(workDataOf(KEY_UNLOCKED to true))
         } catch (cancelled: kotlinx.coroutines.CancellationException) {
@@ -94,7 +102,6 @@ class MediaIndexingWorker @AssistedInject constructor(
     private fun warmUpEngines() {
         Log.d(TAG, "Warming up AI engines...")
         try {
-            // Access lazy properties to trigger loading and copying to persistent storage
             embedder.isOnnxImageReady
             embedder.isOnnxTextReady
             detector.isOnnxReady
@@ -135,12 +142,12 @@ class MediaIndexingWorker @AssistedInject constructor(
             }
             val pending = dao.getByStatus(ProcessingStatus.PENDING, 1)
             if (pending.isEmpty()) break
-            
+
             processOne(pending.first().id)
             processedCount++
-            
+
             val now = System.currentTimeMillis()
-            if (processedCount % 10 == 0 || (now - lastProgressTime) >= 1000L) {
+            if (processedCount % 25 == 0 || (now - lastProgressTime) >= UPDATE_INTERVAL_MS) {
                 persistProgress(isRunning = true, force = true)
                 lastProgressTime = now
             }
@@ -165,17 +172,18 @@ class MediaIndexingWorker @AssistedInject constructor(
 
             val embedding = VectorMath.bytesToFloatArray(entity.embedding) ?: continue
             val uri = Uri.parse(entity.uriString)
-            val objects = dao.getObjectsForMedia(entity.id).map { 
-                com.smartgallery.app.core.model.DetectedObject(it.label, it.confidence, it.xMin, it.yMin, it.xMax, it.yMax)
+            val objects = dao.getObjectsForMedia(entity.id).map {
+                DetectedObject(it.label, it.confidence, it.xMin, it.yMin, it.xMax, it.yMax)
             }
             val existingObservations = dao.getObservationsForMedia(entity.id)
-            val faceModels = existingObservations.map { 
-                com.smartgallery.app.core.model.DetectedFace(it.clusterId, null, it.confidence, it.left, it.top, it.right, it.bottom)
+            val faceModels = existingObservations.map {
+                DetectedFace(it.clusterId, null, it.confidence, it.left, it.top, it.right, it.bottom)
             }
 
             val signals = TaxonomySignals(
                 uri = uri,
                 relativePath = entity.relativePath,
+                displayName = entity.displayName,
                 mime = entity.mimeType,
                 kind = entity.kind.name,
                 cameraMake = entity.cameraMake,
@@ -190,20 +198,20 @@ class MediaIndexingWorker @AssistedInject constructor(
                 faceCount = faceModels.size,
                 isVideo = entity.kind == MediaKind.VIDEO
             )
-            
+
             val taxonomy = indexer.index(signals, objects, faceModels)
             val staticCategories = taxonomy.staticAlbums
 
             dao.updateInference(
                 id = entity.id,
                 status = ProcessingStatus.INDEXED,
-                primaryKey = taxonomy.primaryKey,
-                primaryScore = taxonomy.primaryScore,
+                primaryKey = taxonomy.dominantKey,
+                primaryScore = taxonomy.dominantScore,
                 staticCategoriesJson = MediaMappers.encodeStringList(staticCategories),
                 usefulnessJson = MediaMappers.encodeUsefulness(taxonomy.usefulness),
                 phash = entity.phash,
                 qualityScore = entity.qualityScore,
-                modelVersions = "v3",
+                modelVersions = "v4",
                 ocrText = entity.ocrText,
                 embedding = entity.embedding,
                 failureReason = null,
@@ -220,7 +228,6 @@ class MediaIndexingWorker @AssistedInject constructor(
                 longitude = entity.longitude
             )
 
-            // Update objects if they were filtered/changed by the new logic
             val objectEntities = taxonomy.filteredObjects.map { obj ->
                 ObjectEntity(
                     assetId = entity.id,
@@ -239,8 +246,8 @@ class MediaIndexingWorker @AssistedInject constructor(
             }
             val existingFaces = dao.getObservationsForMedia(entity.id)
             dao.replaceAuxiliaryData(entity.id, existingFaces, objectEntities, tagEntities)
-            
-            if (i % 10 == 0) {
+
+            if (i % 25 == 0) {
                 persistProgress(isRunning = true, force = true)
             }
         }
@@ -258,6 +265,7 @@ class MediaIndexingWorker @AssistedInject constructor(
             var finalObjects = emptyList<DetectedObject>()
             var finalFaces = emptyList<DetectedFace>()
             var observations = emptyList<FaceObservationEntity>()
+            var dhashVal: Long? = null
 
             if (entity.kind == MediaKind.VIDEO) {
                 val retriever = MediaMetadataRetriever()
@@ -265,13 +273,13 @@ class MediaIndexingWorker @AssistedInject constructor(
                     retriever.setDataSource(applicationContext, uri)
                     val durationStr = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)
                     val durationMs = durationStr?.toLongOrNull() ?: 0L
-                    
+
                     val t1 = 0L
                     val t2 = (durationMs / 2) * 1000L
-                    
+
                     val frames = mutableListOf<Bitmap>()
                     val times = listOf(t1, t2)
-                    
+
                     for (time in times) {
                         val frame = if (Build.VERSION.SDK_INT >= 27) {
                             retriever.getScaledFrameAtTime(time, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, 1024, 1024)
@@ -292,7 +300,7 @@ class MediaIndexingWorker @AssistedInject constructor(
                         val embeddings = mutableListOf<FloatArray>()
                         val frameObjects = mutableListOf<DetectedObject>()
                         val frameFaces = mutableListOf<FaceCrop>()
-                        
+
                         frames.forEach { frame ->
                             val software = preprocessor.softwareCopy(frame)
                             val emb = embedder.embedImage(software)
@@ -301,7 +309,7 @@ class MediaIndexingWorker @AssistedInject constructor(
                             val ocrRes = ocr.recognize(software)
                             if (ocrRes.text.length > ocrText.length) ocrText = ocrRes.text
                             frameFaces.addAll(faces.analyze(software))
-                            
+
                             if (software !== frame) software.recycle()
                             frame.recycle()
                         }
@@ -310,13 +318,12 @@ class MediaIndexingWorker @AssistedInject constructor(
                             finalEmbedding = embeddings[0]
                             if (embeddings.size > 1) secondEmbedding = embeddings[1]
                         }
-                        
+
                         finalObjects = frameObjects.groupBy { it.label }
                             .map { (_, list) -> list.maxBy { it.confidence } }
-                        
-                        val isScreenshot = scanner.isScreenshotPath(entity.relativePath)
-                        val screenBoxes = finalObjects.filter { it.label in listOf("tv", "laptop", "cell phone") }
-                        val faceResults = processFaces(entity.id, entity.uriString, frameFaces, screenBoxes, isScreenshot)
+
+                        val isScreenshot = AlbumRules.isScreenshotPath(entity.relativePath, entity.displayName)
+                        val faceResults = processFacesSerial(entity.id, entity.uriString, frameFaces, isScreenshot)
                         finalFaces = faceResults.first
                         observations = faceResults.second
                     } else {
@@ -331,16 +338,20 @@ class MediaIndexingWorker @AssistedInject constructor(
             } else {
                 val bitmap = preprocessor.decodeBounded(applicationContext.contentResolver, uri, maxEdge = 1024)
                 if (bitmap != null) {
-                    finalEmbedding = embedder.embedImage(bitmap)
-                    val ocrRes = ocr.recognize(bitmap)
+                    val software = preprocessor.softwareCopy(bitmap)
+                    finalEmbedding = embedder.embedImage(software)
+                    dhashVal = DuplicateDetector.computeDHash(software)
+                    val ocrRes = ocr.recognize(software)
                     ocrText = ocrRes.text
-                    finalObjects = detector.detect(bitmap)
-                    val faceCrops = faces.analyze(bitmap)
-                    val isScreenshot = scanner.isScreenshotPath(entity.relativePath)
-                    val screenBoxes = finalObjects.filter { it.label in listOf("tv", "laptop", "cell phone") }
-                    val faceResults = processFaces(entity.id, entity.uriString, faceCrops, screenBoxes, isScreenshot)
+                    finalObjects = detector.detect(software)
+                    val faceCrops = faces.analyze(software)
+
+                    val isScreenshot = AlbumRules.isScreenshotPath(entity.relativePath, entity.displayName)
+                    val faceResults = processFacesSerial(entity.id, entity.uriString, faceCrops, isScreenshot)
                     finalFaces = faceResults.first
                     observations = faceResults.second
+
+                    if (software !== bitmap) software.recycle()
                     bitmap.recycle()
                 } else {
                     failureReason = "decode_failed"
@@ -352,6 +363,7 @@ class MediaIndexingWorker @AssistedInject constructor(
                 val signals = TaxonomySignals(
                     uri = uri,
                     relativePath = entity.relativePath,
+                    displayName = entity.displayName,
                     mime = entity.mimeType,
                     kind = entity.kind.name,
                     cameraMake = exif.cameraMake ?: entity.cameraMake,
@@ -367,19 +379,19 @@ class MediaIndexingWorker @AssistedInject constructor(
                     isVideo = entity.kind == MediaKind.VIDEO,
                     secondEmbedding = secondEmbedding
                 )
-                
+
                 val taxonomy = indexer.index(signals, finalObjects, finalFaces)
-                
+
                 dao.updateInference(
                     id = id,
                     status = ProcessingStatus.INDEXED,
-                    primaryKey = taxonomy.primaryKey,
-                    primaryScore = taxonomy.primaryScore,
+                    primaryKey = taxonomy.dominantKey,
+                    primaryScore = taxonomy.dominantScore,
                     staticCategoriesJson = MediaMappers.encodeStringList(taxonomy.staticAlbums),
                     usefulnessJson = MediaMappers.encodeUsefulness(taxonomy.usefulness),
-                    phash = null,
+                    phash = dhashVal,
                     qualityScore = 0f,
-                    modelVersions = "v3", // Bump version for veto logic
+                    modelVersions = "v4",
                     ocrText = ocrText,
                     embedding = VectorMath.floatArrayToBytes(finalEmbedding),
                     failureReason = null,
@@ -447,34 +459,42 @@ class MediaIndexingWorker @AssistedInject constructor(
         }
     }
 
-    private suspend fun processFaces(
+    private suspend fun processFacesSerial(
         mediaId: Long,
         uriString: String,
         crops: List<FaceCrop>,
-        screenBoxes: List<DetectedObject> = emptyList(),
         isScreenshot: Boolean = false
-    ): Pair<List<DetectedFace>, List<FaceObservationEntity>> {
+    ): Pair<List<DetectedFace>, List<FaceObservationEntity>> = faceMutex.withLock {
         if (crops.isEmpty()) return Pair(emptyList(), emptyList())
-        val existingClusters = dao.getClusters().mapNotNull { cluster ->
+
+        val clusters = dao.getClusters()
+        val allObservations = dao.getAllObservations()
+        val obsByCluster = allObservations.groupBy { it.clusterId }
+
+        val candidates = clusters.mapNotNull { cluster ->
             val centroid = VectorMath.bytesToFloatArray(cluster.centroid) ?: return@mapNotNull null
-            cluster.id to centroid
-        }
-        val assignedIds = faces.assignClusters(crops.map { it.embedding }, existingClusters)
+            val memberEmbeddings = obsByCluster[cluster.id]?.mapNotNull { VectorMath.bytesToFloatArray(it.embedding) } ?: emptyList()
+            ClusterCandidate(
+                id = cluster.id,
+                displayName = cluster.displayName,
+                centroid = centroid,
+                memberEmbeddings = memberEmbeddings,
+                memberCount = cluster.memberCount
+            )
+        }.toMutableList()
+
         val resolvedFaces = ArrayList<DetectedFace>(crops.size)
         val observations = ArrayList<FaceObservationEntity>(crops.size)
-        for (index in crops.indices) {
-            val crop = crops[index]
-            val face = crop.face
-            
-            // Check face-in-screen penalty (Section 3.6) and tiny avatar in screenshots (V6)
-            val inScreen = screenBoxes.any { screen ->
-                face.left >= (screen.left - 0.05f) && face.right <= (screen.right + 0.05f) &&
-                face.top >= (screen.top - 0.05f) && face.bottom <= (screen.bottom + 0.05f)
-            }
-            val isTinyAvatar = isScreenshot && ((face.right - face.left) * (face.bottom - face.top) < 0.02f)
-            val shouldDismiss = inScreen || isTinyAvatar
+        val logAssignments = ArrayList<String>(crops.size)
 
-            var clusterId = assignedIds[index]
+        for (crop in crops) {
+            val face = crop.face
+            val faceArea = (face.right - face.left) * (face.bottom - face.top)
+            val isTinyAvatar = isScreenshot && faceArea < 0.02f
+
+            val match = faces.matchCluster(crop.embedding, candidates)
+            var clusterId = match.clusterId
+
             if (clusterId == null) {
                 clusterId = dao.insertCluster(
                     FaceClusterEntity(
@@ -482,10 +502,20 @@ class MediaIndexingWorker @AssistedInject constructor(
                         coverUriString = uriString,
                         memberCount = 1,
                         centroid = VectorMath.floatArrayToBytes(crop.embedding),
-                        dismissed = if (shouldDismiss) 1 else 0,
+                        dismissed = if (isTinyAvatar) 1 else 0,
                         updatedAtEpochMs = System.currentTimeMillis()
                     )
                 )
+                candidates.add(
+                    ClusterCandidate(
+                        id = clusterId,
+                        displayName = null,
+                        centroid = crop.embedding,
+                        memberEmbeddings = listOf(crop.embedding),
+                        memberCount = 1
+                    )
+                )
+                logAssignments.add("$clusterId:0.00:new")
             } else {
                 val existing = dao.getCluster(clusterId)
                 if (existing != null) {
@@ -495,7 +525,7 @@ class MediaIndexingWorker @AssistedInject constructor(
                     } else {
                         val mixed = FloatArray(crop.embedding.size) { i ->
                             (old.getOrElse(i) { 0f } * existing.memberCount + crop.embedding[i]) /
-                                (existing.memberCount + 1)
+                                    (existing.memberCount + 1)
                         }
                         VectorMath.l2NormalizeInPlace(mixed)
                     }
@@ -508,7 +538,10 @@ class MediaIndexingWorker @AssistedInject constructor(
                         )
                     )
                 }
+                val label = if (match.isNamed) "named" else "unnamed"
+                logAssignments.add("$clusterId:%.2f:$label".format(match.cosine))
             }
+
             val named = dao.getCluster(clusterId)?.displayName
             resolvedFaces += crop.face.copy(clusterId = clusterId, displayName = named)
             observations += FaceObservationEntity(
@@ -522,7 +555,67 @@ class MediaIndexingWorker @AssistedInject constructor(
                 embedding = VectorMath.floatArrayToBytes(crop.embedding)
             )
         }
+
+        Log.i("FaceIdentity", "FaceIdentity I media=$mediaId faces=${crops.size} assigned=[${logAssignments.joinToString(",")}]")
         return Pair(resolvedFaces, observations)
+    }
+
+    private suspend fun consolidateClusters() = faceMutex.withLock {
+        try {
+            val clusters = dao.getClusters()
+            val named = clusters.filter { !it.displayName.isNullOrBlank() }
+            val unnamed = clusters.filter { it.displayName.isNullOrBlank() }
+
+            // 1. Attach unnamed -> named if centroid cosine >= 0.42
+            for (u in unnamed) {
+                val uCentroid = VectorMath.bytesToFloatArray(u.centroid) ?: continue
+                var bestNamed: FaceClusterEntity? = null
+                var bestSim = 0.42f
+                for (n in named) {
+                    val nCentroid = VectorMath.bytesToFloatArray(n.centroid) ?: continue
+                    val sim = VectorMath.cosineSimilarity(uCentroid, nCentroid)
+                    if (sim > bestSim) {
+                        bestSim = sim
+                        bestNamed = n
+                    }
+                }
+                if (bestNamed != null) {
+                    val nCentroid = VectorMath.bytesToFloatArray(bestNamed.centroid)
+                    val newCount = bestNamed.memberCount + u.memberCount
+                    val merged = if (nCentroid != null) {
+                        val mixed = FloatArray(uCentroid.size) { i ->
+                            (nCentroid.getOrElse(i) { 0f } * bestNamed.memberCount + uCentroid[i] * u.memberCount) / newCount
+                        }
+                        VectorMath.l2NormalizeInPlace(mixed)
+                        VectorMath.floatArrayToBytes(mixed)
+                    } else u.centroid
+
+                    dao.mergeClusters(u.id, bestNamed.id, merged, newCount)
+                }
+            }
+
+            // 2. Merge unnamed pairs if centroid >= 0.62 and both >= 2 members
+            val survivingUnnamed = dao.getClusters().filter { it.displayName.isNullOrBlank() && it.memberCount >= 2 }
+            for (i in survivingUnnamed.indices) {
+                val a = survivingUnnamed[i]
+                val aCentroid = VectorMath.bytesToFloatArray(a.centroid) ?: continue
+                for (j in i + 1 until survivingUnnamed.size) {
+                    val b = survivingUnnamed[j]
+                    val bCentroid = VectorMath.bytesToFloatArray(b.centroid) ?: continue
+                    val sim = VectorMath.cosineSimilarity(aCentroid, bCentroid)
+                    if (sim >= 0.62f) {
+                        val newCount = a.memberCount + b.memberCount
+                        val mixed = FloatArray(aCentroid.size) { k ->
+                            (aCentroid[k] * a.memberCount + bCentroid[k] * b.memberCount) / newCount
+                        }
+                        VectorMath.l2NormalizeInPlace(mixed)
+                        dao.mergeClusters(b.id, a.id, VectorMath.floatArrayToBytes(mixed), newCount)
+                    }
+                }
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "Error consolidating clusters", e)
+        }
     }
 
     private suspend fun persistProgress(
@@ -587,7 +680,7 @@ class MediaIndexingWorker @AssistedInject constructor(
         val channelId = "smart_gallery_indexing"
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val manager = applicationContext.getSystemService(Context.NOTIFICATION_SERVICE)
-                as android.app.NotificationManager
+                    as android.app.NotificationManager
             val channel = android.app.NotificationChannel(
                 channelId,
                 applicationContext.getString(R.string.indexing_title),
