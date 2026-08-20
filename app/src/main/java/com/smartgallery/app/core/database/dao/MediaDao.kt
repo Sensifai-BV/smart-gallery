@@ -30,6 +30,9 @@ interface MediaDao {
     @Query("SELECT * FROM media ORDER BY date_taken_epoch_ms DESC, id DESC")
     fun observeAll(): Flow<List<MediaEntity>>
 
+    @Query("SELECT * FROM media ORDER BY date_taken_epoch_ms DESC, id DESC")
+    suspend fun getAllMediaFull(): List<MediaEntity>
+
     @Query(
         """
         SELECT id, media_store_id, uri_string, date_taken_epoch_ms, date_modified_epoch_ms, kind, processing_status, primary_key

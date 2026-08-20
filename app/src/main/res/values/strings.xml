@@ -211,5 +211,22 @@
     <string name="settings_reindex_body">Scan MediaStore again and re-run pending inference.</string>
     <string name="reclassify">Reclassify</string>
     <string name="settings_reclassify_body">Re-evaluate smart albums, scenes, and tags for indexed media.</string>
+    <string name="settings_vault_title">Encrypted Vault &amp; Cloud Offload</string>
+    <string name="settings_vault_desc">Encrypt your photos and AI tags on-device before backing up or offloading to cloud storage.</string>
+    <string name="settings_vault_export">Export Encrypted Vault (.sgvault)</string>
+    <string name="settings_vault_export_sub">Create an AES-256 encrypted archive of all photos and searchable tags.</string>
+    <string name="settings_vault_restore">Restore from Encrypted Vault</string>
+    <string name="settings_vault_restore_sub">Import photos and search metadata from a .sgvault file.</string>
+    <string name="settings_vault_webdav">Remote WebDAV Cloud Offload</string>
+    <string name="settings_vault_webdav_sub">Upload encrypted vault payloads directly to your private cloud / WebDAV.</string>
+    <string name="vault_enter_password">Vault Password</string>
+    <string name="vault_password_hint">Enter encryption password (min 6 chars)</string>
+    <string name="vault_webdav_url">WebDAV Endpoint URL</string>
+    <string name="vault_webdav_user">WebDAV Username</string>
+    <string name="vault_webdav_pass">WebDAV Password</string>
+    <string name="vault_upload">Upload</string>
+    <string name="vault_export_success">Encrypted vault created successfully!</string>
+    <string name="vault_restore_success">Restored %1$d photos and tags!</string>
+    <string name="vault_webdav_success">Encrypted vault uploaded to WebDAV successfully!</string>
     <string name="cd_bottom_nav">Primary</string>
 </resources>

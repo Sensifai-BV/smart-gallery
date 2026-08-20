@@ -119,25 +119,38 @@ fun SmartGalleryNavGraph(
         }
         composable(
             route = Screen.Detail.route,
-            arguments = listOf(navArgument("mediaId") { type = NavType.LongType })
+            arguments = listOf(
+                navArgument("mediaId") { type = NavType.LongType },
+                navArgument("categoryKey") {
+                    type = NavType.StringType
+                    nullable = true
+                    defaultValue = null
+                },
+                navArgument("clusterId") {
+                    type = NavType.LongType
+                    defaultValue = -1L
+                }
+            )
         ) {
             PhotoDetailScreen(onBack = { navController.popBackStack() })
         }
         composable(
             route = Screen.Person.route,
             arguments = listOf(navArgument("clusterId") { type = NavType.LongType })
-        ) {
+        ) { backStackEntry ->
+            val clusterId = backStackEntry.arguments?.getLong("clusterId") ?: -1L
             PersonBrowserScreen(
-                onOpenPhoto = { id -> navController.navigate(Screen.Detail.create(id)) },
+                onOpenPhoto = { id -> navController.navigate(Screen.Detail.create(id, clusterId = clusterId)) },
                 onBack = { navController.popBackStack() }
             )
         }
         composable(
             route = Screen.Category.route,
             arguments = listOf(navArgument("key") { type = NavType.StringType })
-        ) {
+        ) { backStackEntry ->
+            val key = backStackEntry.arguments?.getString("key").orEmpty()
             CategoryBrowserScreen(
-                onOpenPhoto = { id -> navController.navigate(Screen.Detail.create(id)) },
+                onOpenPhoto = { id -> navController.navigate(Screen.Detail.create(id, categoryKey = key)) },
                 onBack = { navController.popBackStack() }
             )
         }

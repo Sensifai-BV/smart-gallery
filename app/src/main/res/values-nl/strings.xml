@@ -211,5 +211,22 @@
     <string name="settings_reindex_body">MediaStore opnieuw scannen en openstaande inferentie uitvoeren.</string>
     <string name="reclassify">Opnieuw classificeren</string>
     <string name="settings_reclassify_body">Herbeoordeel slimme albums, scènes en tags voor geïndexeerde media.</string>
+    <string name="settings_vault_title">Versleutelde kluis &amp; Cloud-uitbesteding</string>
+    <string name="settings_vault_desc">Versleutel je foto\'s en AI-tags op het apparaat voordat je een back-up maakt of naar de cloud verplaatst.</string>
+    <string name="settings_vault_export">Versleutelde kluis exporteren (.sgvault)</string>
+    <string name="settings_vault_export_sub">Maak een AES-256 versleuteld archief van alle foto\'s en doorzoekbare tags.</string>
+    <string name="settings_vault_restore">Herstellen vanuit versleutelde kluis</string>
+    <string name="settings_vault_restore_sub">Importeer foto\'s en zoekmetagegevens uit een .sgvault-bestand.</string>
+    <string name="settings_vault_webdav">Externe WebDAV Cloud-uitbesteding</string>
+    <string name="settings_vault_webdav_sub">Upload versleutelde kluisgegevens rechtstreeks naar uw privécloud / WebDAV.</string>
+    <string name="vault_enter_password">Kluiswachtwoord</string>
+    <string name="vault_password_hint">Voer encryptiewachtwoord in (min. 6 tekens)</string>
+    <string name="vault_webdav_url">WebDAV-eindpunt-URL</string>
+    <string name="vault_webdav_user">WebDAV-gebruikersnaam</string>
+    <string name="vault_webdav_pass">WebDAV-wachtwoord</string>
+    <string name="vault_upload">Uploaden</string>
+    <string name="vault_export_success">Versleutelde kluis succesvol aangemaakt!</string>
+    <string name="vault_restore_success">%1$d foto\'s en tags hersteld!</string>
+    <string name="vault_webdav_success">Versleutelde kluis succesvol geüpload naar WebDAV!</string>
     <string name="cd_bottom_nav">Primair</string>
 </resources>

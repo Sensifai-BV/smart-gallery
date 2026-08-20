@@ -211,5 +211,22 @@
     <string name="settings_reindex_body">再次扫描 MediaStore 并处理待推理项目。</string>
     <string name="reclassify">重新分类</string>
     <string name="settings_reclassify_body">重新评估已索引媒体的智能相册、场景和标签。</string>
+    <string name="settings_vault_title">加密保险箱与云端转存</string>
+    <string name="settings_vault_desc">在备份或转存到云存储之前，在设备本地加密您的照片和 AI 标签。</string>
+    <string name="settings_vault_export">导出加密保险箱 (.sgvault)</string>
+    <string name="settings_vault_export_sub">创建包含所有照片和可搜索标签的 AES-256 加密归档。</string>
+    <string name="settings_vault_restore">从加密保险箱恢复</string>
+    <string name="settings_vault_restore_sub">从 .sgvault 文件导入照片和搜索元数据。</string>
+    <string name="settings_vault_webdav">远程 WebDAV 云端转存</string>
+    <string name="settings_vault_webdav_sub">直接将加密保险箱数据上传到您的私有云 / WebDAV。</string>
+    <string name="vault_enter_password">保险箱密码</string>
+    <string name="vault_password_hint">输入加密密码（至少 6 位）</string>
+    <string name="vault_webdav_url">WebDAV 端点 URL</string>
+    <string name="vault_webdav_user">WebDAV 用户名</string>
+    <string name="vault_webdav_pass">WebDAV 密码</string>
+    <string name="vault_upload">上传</string>
+    <string name="vault_export_success">加密保险箱创建成功！</string>
+    <string name="vault_restore_success">已成功恢复 %1$d 张照片和标签！</string>
+    <string name="vault_webdav_success">已成功上传加密保险箱到 WebDAV！</string>
     <string name="cd_bottom_nav">主导航</string>
 </resources>

@@ -211,5 +211,22 @@
     <string name="settings_reindex_body">Relancer le scan MediaStore et l’inférence en attente.</string>
     <string name="reclassify">Reclassifier</string>
     <string name="settings_reclassify_body">Réévaluer les albums intelligents, scènes et tags pour les médias indexés.</string>
+    <string name="settings_vault_title">Coffre chiffré &amp; Déportation Cloud</string>
+    <string name="settings_vault_desc">Chiffrez vos photos et tags IA sur l\'appareil avant de sauvegarder ou déporter sur le cloud.</string>
+    <string name="settings_vault_export">Exporter le coffre chiffré (.sgvault)</string>
+    <string name="settings_vault_export_sub">Créer une archive chiffrée AES-256 de toutes les photos et tags recherchables.</string>
+    <string name="settings_vault_restore">Restaurer depuis un coffre chiffré</string>
+    <string name="settings_vault_restore_sub">Importer des photos et métadonnées de recherche depuis un fichier .sgvault.</string>
+    <string name="settings_vault_webdav">Déportation Cloud WebDAV à distance</string>
+    <string name="settings_vault_webdav_sub">Téléverser les données chiffrées du coffre directement sur votre cloud privé / WebDAV.</string>
+    <string name="vault_enter_password">Mot de passe du coffre</string>
+    <string name="vault_password_hint">Entrez le mot de passe de chiffrement (min 6 car.)</string>
+    <string name="vault_webdav_url">URL du point de terminaison WebDAV</string>
+    <string name="vault_webdav_user">Nom d\'utilisateur WebDAV</string>
+    <string name="vault_webdav_pass">Mot de passe WebDAV</string>
+    <string name="vault_upload">Téléverser</string>
+    <string name="vault_export_success">Coffre chiffré créé avec succès !</string>
+    <string name="vault_restore_success">%1$d photos et tags restaurés !</string>
+    <string name="vault_webdav_success">Coffre chiffré téléversé avec succès sur WebDAV !</string>
     <string name="cd_bottom_nav">Principal</string>
 </resources>
