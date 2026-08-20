@@ -36,4 +36,19 @@ open class TaxonomyAssets {
     open val keyLabels: Map<String, Map<String, String>> by lazy {
         context?.assets?.open("taxonomy/key_labels.json")?.use { json.decodeFromStream(it) } ?: emptyMap()
     }
+
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+    open val albumPrompts: Map<String, List<String>> by lazy {
+        context?.assets?.open("taxonomy/album_prompts.json")?.use { json.decodeFromStream(it) } ?: emptyMap()
+    }
+
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+    open val albumTags: Map<String, List<String>> by lazy {
+        context?.assets?.open("taxonomy/album_tags.json")?.use { json.decodeFromStream(it) } ?: emptyMap()
+    }
+
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+    open val objectPhrases: Map<String, List<String>> by lazy {
+        context?.assets?.open("taxonomy/object_phrases.json")?.use { json.decodeFromStream(it) } ?: emptyMap()
+    }
 }

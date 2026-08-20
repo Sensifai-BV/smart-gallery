@@ -77,24 +77,37 @@ open class PhraseBank {
                 }
             }
             
-            Log.d(TAG, "Embedding ${jsonMap.size} canonical phrase prototypes with MobileCLIP...")
+            Log.d(TAG, "Embedding ${jsonMap.size} multi-prompt concept prototypes with MobileCLIP...")
             var count = 0
             val computed = mutableMapOf<String, FloatArray>()
-            jsonMap.forEach { (key, _) ->
+            jsonMap.forEach { (key, phrases) ->
                 val cleanKey = key.replace("_", " ")
-                val canonicalPrompt = when (key) {
-                    "chat_screenshot" -> "a photo of a chat screenshot"
-                    "screenshot" -> "a photo of a screenshot"
-                    "exam_paper" -> "a photo of an exam paper"
-                    "bank_transfer" -> "a photo of a bank transfer"
-                    "id_card" -> "a photo of an id card"
-                    "selfie" -> "a photo of a selfie"
-                    "portrait" -> "a photo of a portrait"
-                    "meme" -> "a photo of a meme"
-                    else -> "a photo of a $cleanKey"
+                val allPhrases = if (phrases.isNotEmpty()) {
+                    phrases
+                } else {
+                    listOf("a photo of a $cleanKey")
                 }
-                val emb = embEngine.embedText(canonicalPrompt)
-                computed[key] = emb
+                
+                val meanVector = FloatArray(VectorMath.EMBEDDING_DIM)
+                var validPhraseCount = 0
+                for (phrase in allPhrases) {
+                    val emb = embEngine.embedText(phrase)
+                    if (emb.isNotEmpty() && emb.size == VectorMath.EMBEDDING_DIM) {
+                        for (i in 0 until VectorMath.EMBEDDING_DIM) {
+                            meanVector[i] += emb[i]
+                        }
+                        validPhraseCount++
+                    }
+                }
+                if (validPhraseCount > 0) {
+                    VectorMath.l2NormalizeInPlace(meanVector)
+                    computed[key] = meanVector
+                } else {
+                    val fallback = embEngine.embedText("a photo of a $cleanKey")
+                    if (fallback.isNotEmpty()) {
+                        computed[key] = fallback
+                    }
+                }
                 count++
                 if (count % 25 == 0) Log.d(TAG, "Embedded $count/${jsonMap.size} concepts...")
             }

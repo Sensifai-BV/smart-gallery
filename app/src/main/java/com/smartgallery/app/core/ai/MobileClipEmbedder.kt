@@ -38,29 +38,29 @@ open class MobileClipEmbedder @Inject constructor(
 
     @Synchronized
     open fun embedImage(bitmap: Bitmap): FloatArray {
+        val session = imageSession ?: return FloatArray(0)
         val software = preprocessor.softwareCopy(bitmap)
         val targetSize = imageTargetSize
         val cropped = preprocessor.centerCrop(software, targetSize)
         return try {
-            val session = imageSession
-            if (session != null) {
-                runImageOnnx(session, cropped, targetSize)
-            } else {
-                perceptualEmbedding(cropped)
-            }
+            runImageOnnx(session, cropped, targetSize)
+        } catch (e: Exception) {
+            FloatArray(0)
         } finally {
-            if (cropped !== software && cropped !== bitmap) cropped.recycle()
+            if (cropped !== software && cropped !== bitmap && !cropped.isRecycled) cropped.recycle()
+            if (software !== bitmap && !software.isRecycled) software.recycle()
         }
     }
 
     @Synchronized
-    fun embedText(query: String): FloatArray {
+    open fun embedText(query: String): FloatArray {
         val normalized = query.trim().lowercase()
-        val session = textSession
-        return if (session != null) {
+        if (normalized.isBlank()) return FloatArray(0)
+        val session = textSession ?: return FloatArray(0)
+        return try {
             runTextOnnx(session, normalized)
-        } else {
-            hashedTextEmbedding(normalized)
+        } catch (e: Exception) {
+            FloatArray(0)
         }
     }
 
@@ -123,10 +123,11 @@ open class MobileClipEmbedder @Inject constructor(
             is FloatArray -> value
             else -> floatArrayOf()
         }
-        val padded = FloatArray(VectorMath.EMBEDDING_DIM)
-        val copy = minOf(raw.size, padded.size)
-        System.arraycopy(raw, 0, padded, 0, copy)
-        return VectorMath.l2NormalizeInPlace(padded)
+        if (raw.isEmpty() || raw.size != VectorMath.EMBEDDING_DIM) {
+            return FloatArray(0)
+        }
+        val copy = raw.copyOf()
+        return VectorMath.l2NormalizeInPlace(copy)
     }
 
     fun perceptualEmbedding(bitmap: Bitmap): FloatArray {
