@@ -1,5 +1,6 @@
 package com.smartgallery.app.ui.detail
 
+import android.app.Activity
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.background
@@ -12,12 +13,27 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
@@ -25,19 +41,15 @@ import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.InputChip
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -45,16 +57,20 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
+import androidx.core.view.WindowCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -68,6 +84,8 @@ import com.smartgallery.app.core.model.MediaItem
 import com.smartgallery.app.core.model.ProcessingStatus
 import com.smartgallery.app.data.repository.MediaRepository
 import com.smartgallery.app.ui.photos.components.MultiPersonGroupDialog
+import com.smartgallery.app.ui.theme.GalleryTypography
+import com.smartgallery.app.ui.theme.LocalGalleryColors
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.stateIn
@@ -111,6 +129,7 @@ fun PhotoDetailScreen(
 ) {
     val item by viewModel.item.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val colors = LocalGalleryColors.current
     var showInfo by remember { mutableStateOf(false) }
     var showGroupDialog by remember { mutableStateOf(false) }
     var renameFaceTarget by remember { mutableStateOf<Pair<Long, String>?>(null) }
@@ -118,6 +137,18 @@ fun PhotoDetailScreen(
     var scale by remember { mutableFloatStateOf(1f) }
     var offset by remember { mutableStateOf(Offset.Zero) }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
+
+    val view = LocalView.current
+    if (!view.isInEditMode) {
+        SideEffect {
+            val window = (view.context as? Activity)?.window
+            if (window != null) {
+                val insetsController = WindowCompat.getInsetsController(window, view)
+                insetsController.isAppearanceLightStatusBars = false
+                insetsController.isAppearanceLightNavigationBars = false
+            }
+        }
+    }
 
     var hasPromptedGroup by remember(item?.id) { mutableStateOf(false) }
     LaunchedEffect(item) {
@@ -166,39 +197,88 @@ fun PhotoDetailScreen(
                     }
             )
 
+            // Top chrome: Close & Info in safe area (statusBars + cutout)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 24.dp)
+                    .windowInsetsPadding(
+                        WindowInsets.statusBars
+                            .union(WindowInsets.displayCutout)
+                            .only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
+                    )
+                    .padding(horizontal = 16.dp, vertical = 8.dp)
                     .align(Alignment.TopCenter),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                IconButton(onClick = onBack) {
-                    Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.content_desc_back), tint = Color.White)
+                Box(
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clip(CircleShape)
+                        .background(Color(0x66000000))
+                        .clickable(onClick = onBack),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Close,
+                        contentDescription = stringResource(R.string.content_desc_back),
+                        tint = Color.White,
+                        modifier = Modifier.size(22.dp)
+                    )
                 }
-                IconButton(onClick = { showInfo = true }) {
-                    Icon(Icons.Outlined.Info, contentDescription = stringResource(R.string.detail_info), tint = Color.White)
+
+                Box(
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clip(CircleShape)
+                        .background(Color(0x66000000))
+                        .clickable { showInfo = true },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Info,
+                        contentDescription = stringResource(R.string.detail_info),
+                        tint = Color.White,
+                        modifier = Modifier.size(22.dp)
+                    )
                 }
             }
 
+            // Bottom chrome: Share in safe area (navigationBars + cutout)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 24.dp)
+                    .windowInsetsPadding(
+                        WindowInsets.navigationBars
+                            .union(WindowInsets.displayCutout)
+                            .only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)
+                    )
+                    .padding(horizontal = 16.dp, vertical = 8.dp)
                     .align(Alignment.BottomCenter),
                 horizontalArrangement = Arrangement.End,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                IconButton(onClick = {
-                    val share = Intent(Intent.ACTION_SEND).apply {
-                        type = media.mimeType
-                        putExtra(Intent.EXTRA_STREAM, Uri.parse(media.uriString))
-                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                    }
-                    context.startActivity(Intent.createChooser(share, context.getString(R.string.detail_share)))
-                }) {
-                    Icon(Icons.Outlined.Share, contentDescription = stringResource(R.string.detail_share), tint = Color.White)
+                Box(
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clip(CircleShape)
+                        .background(Color(0x66000000))
+                        .clickable {
+                            val share = Intent(Intent.ACTION_SEND).apply {
+                                type = media.mimeType
+                                putExtra(Intent.EXTRA_STREAM, Uri.parse(media.uriString))
+                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                            }
+                            context.startActivity(Intent.createChooser(share, context.getString(R.string.detail_share)))
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Share,
+                        contentDescription = stringResource(R.string.detail_share),
+                        tint = Color.White,
+                        modifier = Modifier.size(20.dp)
+                    )
                 }
             }
         }
@@ -222,26 +302,77 @@ fun PhotoDetailScreen(
         var newTagText by remember { mutableStateOf("") }
         AlertDialog(
             onDismissRequest = { showAddTagDialog = false },
-            title = { Text(stringResource(R.string.add_tag)) },
-            text = {
-                OutlinedTextField(
-                    value = newTagText,
-                    onValueChange = { newTagText = it },
-                    label = { Text(stringResource(R.string.add_tag_hint)) },
-                    singleLine = true
+            shape = RoundedCornerShape(14.dp),
+            containerColor = colors.surfaceCard,
+            modifier = Modifier
+                .widthIn(max = 400.dp)
+                .padding(horizontal = 20.dp)
+                .imePadding(),
+            title = {
+                Text(
+                    text = stringResource(R.string.add_tag),
+                    style = GalleryTypography.Headline,
+                    color = colors.labelPrimary
                 )
             },
-            confirmButton = {
-                TextButton(onClick = {
-                    val trimmed = newTagText.trim()
-                    if (trimmed.isNotBlank()) {
-                        viewModel.addTag(trimmed)
+            text = {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(44.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(colors.secondaryGrouped)
+                        .padding(horizontal = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                        if (newTagText.isEmpty()) {
+                            Text(
+                                text = stringResource(R.string.add_tag_hint),
+                                style = GalleryTypography.Body,
+                                color = colors.labelTertiary
+                            )
+                        }
+                        BasicTextField(
+                            value = newTagText,
+                            onValueChange = { newTagText = it },
+                            singleLine = true,
+                            textStyle = GalleryTypography.Body.copy(color = colors.labelPrimary),
+                            cursorBrush = SolidColor(colors.accent),
+                            modifier = Modifier.fillMaxWidth()
+                        )
                     }
-                    showAddTagDialog = false
-                }) { Text(stringResource(R.string.save)) }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val trimmed = newTagText.trim()
+                        if (trimmed.isNotBlank()) {
+                            viewModel.addTag(trimmed)
+                        }
+                        showAddTagDialog = false
+                    },
+                    modifier = Modifier.heightIn(min = 44.dp)
+                ) {
+                    Text(
+                        text = stringResource(R.string.save),
+                        style = GalleryTypography.Headline,
+                        color = colors.accent
+                    )
+                }
             },
             dismissButton = {
-                TextButton(onClick = { showAddTagDialog = false }) { Text(stringResource(R.string.cancel)) }
+                TextButton(
+                    onClick = { showAddTagDialog = false },
+                    modifier = Modifier.heightIn(min = 44.dp)
+                ) {
+                    Text(
+                        text = stringResource(R.string.cancel),
+                        style = GalleryTypography.Body,
+                        color = colors.labelSecondary
+                    )
+                }
             }
         )
     }
@@ -250,27 +381,76 @@ fun PhotoDetailScreen(
         var draft by remember(clusterId) { mutableStateOf(initialName) }
         AlertDialog(
             onDismissRequest = { renameFaceTarget = null },
-            title = { Text(stringResource(R.string.rename_person)) },
-            text = {
-                OutlinedTextField(
-                    value = draft,
-                    onValueChange = { draft = it },
-                    label = { Text(stringResource(R.string.rename_person_hint)) },
-                    singleLine = true
+            shape = RoundedCornerShape(14.dp),
+            containerColor = colors.surfaceCard,
+            modifier = Modifier
+                .widthIn(max = 400.dp)
+                .padding(horizontal = 20.dp)
+                .imePadding(),
+            title = {
+                Text(
+                    text = stringResource(R.string.rename_person),
+                    style = GalleryTypography.Headline,
+                    color = colors.labelPrimary
                 )
             },
-            confirmButton = {
-                TextButton(onClick = {
-                    val trimmed = draft.trim()
-                    if (trimmed.isNotEmpty()) {
-                        viewModel.renamePerson(clusterId, trimmed)
+            text = {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(44.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(colors.secondaryGrouped)
+                        .padding(horizontal = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                        if (draft.isEmpty()) {
+                            Text(
+                                text = stringResource(R.string.rename_person_hint),
+                                style = GalleryTypography.Body,
+                                color = colors.labelTertiary
+                            )
+                        }
+                        BasicTextField(
+                            value = draft,
+                            onValueChange = { draft = it },
+                            singleLine = true,
+                            textStyle = GalleryTypography.Body.copy(color = colors.labelPrimary),
+                            cursorBrush = SolidColor(colors.accent),
+                            modifier = Modifier.fillMaxWidth()
+                        )
                     }
-                    renameFaceTarget = null
-                }) { Text(stringResource(R.string.save)) }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val trimmed = draft.trim()
+                        if (trimmed.isNotEmpty()) {
+                            viewModel.renamePerson(clusterId, trimmed)
+                        }
+                        renameFaceTarget = null
+                    },
+                    modifier = Modifier.heightIn(min = 44.dp)
+                ) {
+                    Text(
+                        text = stringResource(R.string.save),
+                        style = GalleryTypography.Headline,
+                        color = colors.accent
+                    )
+                }
             },
             dismissButton = {
-                TextButton(onClick = { renameFaceTarget = null }) {
-                    Text(stringResource(R.string.cancel))
+                TextButton(
+                    onClick = { renameFaceTarget = null },
+                    modifier = Modifier.heightIn(min = 44.dp)
+                ) {
+                    Text(
+                        text = stringResource(R.string.cancel),
+                        style = GalleryTypography.Body,
+                        color = colors.labelSecondary
+                    )
                 }
             }
         )
@@ -279,11 +459,18 @@ fun PhotoDetailScreen(
     if (showInfo) {
         ModalBottomSheet(
             onDismissRequest = { showInfo = false },
-            sheetState = sheetState
+            sheetState = sheetState,
+            shape = RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp),
+            containerColor = colors.surfaceCard
         ) {
             val media = item
             if (media == null) {
-                Text(stringResource(R.string.not_available), modifier = Modifier.padding(24.dp))
+                Text(
+                    text = stringResource(R.string.not_available),
+                    style = GalleryTypography.Body,
+                    color = colors.labelSecondary,
+                    modifier = Modifier.padding(24.dp)
+                )
             } else {
                 MetadataSheet(
                     media = media,
@@ -308,21 +495,37 @@ private fun MetadataSheet(
 ) {
     val context = LocalContext.current
     val clipboardManager = LocalClipboardManager.current
+    val colors = LocalGalleryColors.current
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .navigationBarsPadding()
+            .windowInsetsPadding(
+                WindowInsets.navigationBars
+                    .union(WindowInsets.displayCutout)
+                    .only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)
+            )
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp, vertical = 8.dp)
     ) {
-        Text(media.displayName, style = MaterialTheme.typography.titleLarge)
+        Text(
+            text = media.displayName,
+            style = GalleryTypography.Title2,
+            color = colors.labelPrimary
+        )
         Text(
             text = media.relativePath,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            style = GalleryTypography.Footnote,
+            color = colors.labelSecondary
         )
+
         Spacer(Modifier.height(16.dp))
-        Text(stringResource(R.string.detail_exif), style = MaterialTheme.typography.titleMedium)
+
+        Text(
+            text = stringResource(R.string.detail_exif),
+            style = GalleryTypography.Headline,
+            color = colors.labelPrimary
+        )
         MetaRow(stringResource(R.string.detail_camera), listOfNotNull(media.exif.cameraMake, media.exif.cameraModel).joinToString(" ").ifBlank { stringResource(R.string.not_available) })
         MetaRow(stringResource(R.string.detail_iso), media.exif.iso?.toString() ?: stringResource(R.string.not_available))
         MetaRow(stringResource(R.string.detail_shutter), media.exif.shutterSpeed ?: stringResource(R.string.not_available))
@@ -341,23 +544,41 @@ private fun MetadataSheet(
             val label = listOfNotNull(media.exif.city, media.exif.country).joinToString(", ")
                 .ifBlank { "${"%.5f".format(Locale.US, gps.latitude)}, ${"%.5f".format(Locale.US, gps.longitude)}" }
             MetaRow(stringResource(R.string.detail_gps), label)
-            AssistChip(
-                onClick = {
-                    val uri = Uri.parse("geo:${gps.latitude},${gps.longitude}?q=${gps.latitude},${gps.longitude}")
-                    context.startActivity(Intent(Intent.ACTION_VIEW, uri))
-                },
-                label = { Text(stringResource(R.string.detail_open_map)) }
-            )
+            Box(
+                modifier = Modifier
+                    .height(44.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(colors.secondaryGrouped)
+                    .clickable {
+                        val uri = Uri.parse("geo:${gps.latitude},${gps.longitude}?q=${gps.latitude},${gps.longitude}")
+                        context.startActivity(Intent(Intent.ACTION_VIEW, uri))
+                    }
+                    .padding(horizontal = 14.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = stringResource(R.string.detail_open_map),
+                    style = GalleryTypography.SubheadBold,
+                    color = colors.accent
+                )
+            }
         } else {
             MetaRow(stringResource(R.string.detail_gps), stringResource(R.string.not_available))
         }
         MetaRow(stringResource(R.string.detail_mime), media.mimeType)
+
         Spacer(Modifier.height(16.dp))
-        Text(stringResource(R.string.detail_ai), style = MaterialTheme.typography.titleMedium)
+
+        Text(
+            text = stringResource(R.string.detail_ai),
+            style = GalleryTypography.Headline,
+            color = colors.labelPrimary
+        )
         if (media.processingStatus != ProcessingStatus.INDEXED) {
             Text(
-                stringResource(R.string.detail_no_ai),
-                style = MaterialTheme.typography.bodyMedium,
+                text = stringResource(R.string.detail_no_ai),
+                style = GalleryTypography.Subhead,
+                color = colors.labelSecondary,
                 modifier = Modifier.padding(top = 8.dp)
             )
         } else {
@@ -373,89 +594,182 @@ private fun MetadataSheet(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    stringResource(R.string.people_group_label_title),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    text = stringResource(R.string.people_group_label_title),
+                    style = GalleryTypography.Body,
+                    color = colors.labelSecondary
                 )
-                AssistChip(
-                    onClick = onEditGroup,
-                    label = {
-                        Text(
-                            media.peopleGroupLabel ?: stringResource(R.string.set_group)
-                        )
-                    }
-                )
+                Box(
+                    modifier = Modifier
+                        .height(44.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(colors.secondaryGrouped)
+                        .clickable(onClick = onEditGroup)
+                        .padding(horizontal = 14.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = media.peopleGroupLabel ?: stringResource(R.string.set_group),
+                        style = GalleryTypography.SubheadBold,
+                        color = colors.accent
+                    )
+                }
             }
 
             if (media.detectedObjects.isNotEmpty()) {
-                Text(stringResource(R.string.detail_objects), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 8.dp))
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    media.detectedObjects.forEach { obj ->
-                        AssistChip(
-                            onClick = {},
-                            label = {
-                                Text("${obj.label} ${stringResource(R.string.detail_confidence, (obj.confidence * 100).toInt())}")
-                            }
-                        )
-                    }
-                }
-            }
-            if (media.detectedFaces.isNotEmpty()) {
-                Text(stringResource(R.string.detail_faces), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 8.dp))
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    media.detectedFaces.forEach { face ->
-                        AssistChip(
-                            onClick = {
-                                face.clusterId?.let { cid ->
-                                    onRenameFace(cid, face.displayName.orEmpty())
-                                }
-                            },
-                            label = { Text(face.displayName ?: stringResource(R.string.category_unnamed_person)) }
-                        )
-                    }
-                }
-            }
-            if (media.ocrText.isNotBlank()) {
-                Text(stringResource(R.string.detail_ocr), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 8.dp))
                 Text(
-                    text = media.ocrText,
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.padding(vertical = 4.dp)
+                    text = stringResource(R.string.detail_objects),
+                    style = GalleryTypography.FootnoteMedium,
+                    color = colors.labelSecondary,
+                    modifier = Modifier.padding(top = 10.dp, bottom = 4.dp)
                 )
-                AssistChip(
-                    onClick = {
-                        clipboardManager.setText(AnnotatedString(media.ocrText))
-                    },
-                    label = { Text(stringResource(android.R.string.copy)) }
-                )
-            }
-
-            Text(stringResource(R.string.detail_tags), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 8.dp))
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                media.tags.forEach { tag ->
-                    InputChip(
-                        selected = false,
-                        onClick = {},
-                        label = { Text(tag) },
-                        trailingIcon = {
-                            Icon(
-                                Icons.Outlined.Close,
-                                contentDescription = stringResource(R.string.remove_tag),
-                                modifier = Modifier.clickable { onRemoveTag(tag) }
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    media.detectedObjects.forEach { obj ->
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(colors.secondaryGrouped)
+                                .padding(horizontal = 10.dp, vertical = 6.dp)
+                        ) {
+                            Text(
+                                text = "${obj.label} ${stringResource(R.string.detail_confidence, (obj.confidence * 100).toInt())}",
+                                style = GalleryTypography.Footnote,
+                                color = colors.labelPrimary
                             )
                         }
+                    }
+                }
+            }
+
+            if (media.detectedFaces.isNotEmpty()) {
+                Text(
+                    text = stringResource(R.string.detail_faces),
+                    style = GalleryTypography.FootnoteMedium,
+                    color = colors.labelSecondary,
+                    modifier = Modifier.padding(top = 10.dp, bottom = 4.dp)
+                )
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    media.detectedFaces.forEach { face ->
+                        Box(
+                            modifier = Modifier
+                                .height(44.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(colors.secondaryGrouped)
+                                .clickable {
+                                    face.clusterId?.let { cid ->
+                                        onRenameFace(cid, face.displayName.orEmpty())
+                                    }
+                                }
+                                .padding(horizontal = 12.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = face.displayName ?: stringResource(R.string.category_unnamed_person),
+                                style = GalleryTypography.SubheadBold,
+                                color = colors.accent
+                            )
+                        }
+                    }
+                }
+            }
+
+            if (media.ocrText.isNotBlank()) {
+                Text(
+                    text = stringResource(R.string.detail_ocr),
+                    style = GalleryTypography.FootnoteMedium,
+                    color = colors.labelSecondary,
+                    modifier = Modifier.padding(top = 10.dp, bottom = 4.dp)
+                )
+                Text(
+                    text = media.ocrText,
+                    style = GalleryTypography.Body,
+                    color = colors.labelPrimary,
+                    modifier = Modifier.padding(vertical = 4.dp)
+                )
+                Box(
+                    modifier = Modifier
+                        .height(44.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(colors.secondaryGrouped)
+                        .clickable {
+                            clipboardManager.setText(AnnotatedString(media.ocrText))
+                        }
+                        .padding(horizontal = 14.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = stringResource(android.R.string.copy),
+                        style = GalleryTypography.SubheadBold,
+                        color = colors.accent
                     )
                 }
-                AssistChip(
-                    onClick = onAddTag,
-                    label = { Text(stringResource(R.string.add_tag)) },
-                    leadingIcon = {
-                        Icon(Icons.Outlined.Add, contentDescription = null)
+            }
+
+            Text(
+                text = stringResource(R.string.detail_tags),
+                style = GalleryTypography.FootnoteMedium,
+                color = colors.labelSecondary,
+                modifier = Modifier.padding(top = 10.dp, bottom = 4.dp)
+            )
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                media.tags.forEach { tag ->
+                    Row(
+                        modifier = Modifier
+                            .height(40.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(colors.secondaryGrouped)
+                            .padding(horizontal = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            text = tag,
+                            style = GalleryTypography.Subhead,
+                            color = colors.labelPrimary
+                        )
+                        Box(
+                            modifier = Modifier
+                                .size(24.dp)
+                                .clickable { onRemoveTag(tag) },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Close,
+                                contentDescription = stringResource(R.string.remove_tag),
+                                tint = colors.labelSecondary,
+                                modifier = Modifier.size(14.dp)
+                            )
+                        }
                     }
-                )
+                }
+                Box(
+                    modifier = Modifier
+                        .height(40.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(colors.secondaryGrouped)
+                        .clickable(onClick = onAddTag)
+                        .padding(horizontal = 12.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Add,
+                            contentDescription = null,
+                            tint = colors.accent,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Text(
+                            text = stringResource(R.string.add_tag),
+                            style = GalleryTypography.SubheadBold,
+                            color = colors.accent
+                        )
+                    }
+                }
             }
         }
         Spacer(Modifier.height(24.dp))
@@ -464,14 +778,24 @@ private fun MetadataSheet(
 
 @Composable
 private fun MetaRow(label: String, value: String) {
+    val colors = LocalGalleryColors.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .padding(vertical = 6.dp),
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(value, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(start = 16.dp))
+        Text(
+            text = label,
+            style = GalleryTypography.Body,
+            color = colors.labelSecondary
+        )
+        Text(
+            text = value,
+            style = GalleryTypography.Body,
+            color = colors.labelPrimary,
+            modifier = Modifier.padding(start = 16.dp)
+        )
     }
 }
 

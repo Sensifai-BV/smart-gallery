@@ -202,9 +202,14 @@
     <string name="content_desc_back">Retour</string>
     <string name="content_desc_zoom">Pincer pour zoomer</string>
     <string name="settings_title">Réglages</string>
+    <string name="settings_privacy_title">Confidentialité et traitement local</string>
     <string name="settings_privacy">Toute l’analyse reste sur cet appareil. Les modèles n’envoient jamais de pixels hors appareil.</string>
+    <string name="settings_hide_duplicates">Masquer les doublons</string>
+    <string name="settings_hide_duplicates_subtitle">Afficher uniquement les photos principales sur la chronologie</string>
+    <string name="settings_maintenance">Maintenance</string>
     <string name="settings_reindex">Réindexer la bibliothèque</string>
     <string name="settings_reindex_body">Relancer le scan MediaStore et l’inférence en attente.</string>
     <string name="reclassify">Reclassifier</string>
+    <string name="settings_reclassify_body">Réévaluer les albums intelligents, scènes et tags pour les médias indexés.</string>
     <string name="cd_bottom_nav">Principal</string>
 </resources>

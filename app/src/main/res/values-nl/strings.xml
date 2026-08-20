@@ -202,9 +202,14 @@
     <string name="content_desc_back">Terug</string>
     <string name="content_desc_zoom">Knijp om te zoomen</string>
     <string name="settings_title">Instellingen</string>
+    <string name="settings_privacy_title">Privacy &amp; intelligentie op het apparaat</string>
     <string name="settings_privacy">Alle analyse blijft op dit apparaat. Modellen sturen nooit pixels van het apparaat.</string>
+    <string name="settings_hide_duplicates">Duplicaten verbergen</string>
+    <string name="settings_hide_duplicates_subtitle">Toon alleen hoofdfoto\'s op de tijdlijn</string>
+    <string name="settings_maintenance">Onderhoud</string>
     <string name="settings_reindex">Bibliotheek opnieuw indexeren</string>
     <string name="settings_reindex_body">MediaStore opnieuw scannen en openstaande inferentie uitvoeren.</string>
     <string name="reclassify">Opnieuw classificeren</string>
+    <string name="settings_reclassify_body">Herbeoordeel slimme albums, scènes en tags voor geïndexeerde media.</string>
     <string name="cd_bottom_nav">Primair</string>
 </resources>
