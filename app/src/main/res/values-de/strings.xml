@@ -234,4 +234,11 @@
     <string name="vault_restore_success">%1$d Fotos und Tags wiederhergestellt!</string>
     <string name="vault_webdav_success">Verschlüsselter Tresor erfolgreich auf WebDAV hochgeladen!</string>
     <string name="cd_bottom_nav">Primär</string>
+
+    <!-- About / Sensifai -->
+    <string name="settings_about_title">Über</string>
+    <string name="powered_by_sensifai">Powered by Sensifai AI</string>
+    <string name="sensifai_description">Private KI-Computer-Vision-Technologien auf dem Gerät.</string>
+    <string name="visit_sensifai">sensifai.com besuchen</string>
+    <string name="app_version">Version 1.0.0</string>
 </resources>

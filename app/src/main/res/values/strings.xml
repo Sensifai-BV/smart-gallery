@@ -234,4 +234,11 @@
     <string name="vault_restore_success">Restored %1$d photos and tags!</string>
     <string name="vault_webdav_success">Encrypted vault uploaded to WebDAV successfully!</string>
     <string name="cd_bottom_nav">Primary</string>
+
+    <!-- About / Sensifai -->
+    <string name="settings_about_title">About</string>
+    <string name="powered_by_sensifai">Powered by Sensifai AI</string>
+    <string name="sensifai_description">Private on-device AI computer vision technologies.</string>
+    <string name="visit_sensifai">Visit sensifai.com</string>
+    <string name="app_version">Version 1.0.0</string>
 </resources>

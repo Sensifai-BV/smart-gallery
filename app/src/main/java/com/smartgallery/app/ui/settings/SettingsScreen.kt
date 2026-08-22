@@ -386,6 +386,77 @@ fun SettingsScreen(
                 }
             }
 
+            // Section 4: About & Sensifai Branding
+            Column {
+                SectionHeader(stringResource(R.string.settings_about_title))
+                GroupedContainer {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://sensifai.com/"))
+                                context.startActivity(intent)
+                            }
+                            .padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(36.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(colors.accent.copy(alpha = 0.15f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.AutoAwesome,
+                                contentDescription = null,
+                                tint = colors.accent,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(R.string.powered_by_sensifai),
+                                style = GalleryTypography.Headline,
+                                color = colors.labelPrimary
+                            )
+                            Text(
+                                text = stringResource(R.string.sensifai_description),
+                                style = GalleryTypography.Footnote,
+                                color = colors.labelSecondary
+                            )
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = stringResource(R.string.visit_sensifai),
+                                style = GalleryTypography.FootnoteMedium,
+                                color = colors.accent
+                            )
+                        }
+
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Outlined.ArrowForwardIos,
+                            contentDescription = null,
+                            tint = colors.labelTertiary,
+                            modifier = Modifier.size(14.dp)
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                Text(
+                    text = "${stringResource(R.string.app_name)} • ${stringResource(R.string.app_version)}",
+                    style = GalleryTypography.Caption1,
+                    color = colors.labelTertiary,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 12.dp),
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                )
+            }
+
             Spacer(modifier = Modifier.height(8.dp))
         }
     }

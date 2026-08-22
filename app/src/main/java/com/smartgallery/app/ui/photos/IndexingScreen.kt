@@ -305,5 +305,15 @@ fun IndexingScreen(
                 }
             }
         }
+
+        Text(
+            text = stringResource(R.string.powered_by_sensifai),
+            style = GalleryTypography.Caption1,
+            color = colors.labelTertiary,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .windowInsetsPadding(WindowInsets.navigationBars)
+                .padding(bottom = 16.dp)
+        )
     }
 }

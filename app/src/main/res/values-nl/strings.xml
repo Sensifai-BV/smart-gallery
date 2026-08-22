@@ -234,4 +234,11 @@
     <string name="vault_restore_success">%1$d foto\'s en tags hersteld!</string>
     <string name="vault_webdav_success">Versleutelde kluis succesvol geüpload naar WebDAV!</string>
     <string name="cd_bottom_nav">Primair</string>
+
+    <!-- About / Sensifai -->
+    <string name="settings_about_title">Over</string>
+    <string name="powered_by_sensifai">Aangedreven door Sensifai AI</string>
+    <string name="sensifai_description">Privé computer vision AI-technologieën op het apparaat.</string>
+    <string name="visit_sensifai">Bezoek sensifai.com</string>
+    <string name="app_version">Versie 1.0.0</string>
 </resources>

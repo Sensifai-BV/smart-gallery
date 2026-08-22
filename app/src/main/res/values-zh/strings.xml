@@ -232,6 +232,13 @@
     <string name="vault_upload">上传</string>
     <string name="vault_export_success">加密保险箱创建成功！</string>
     <string name="vault_restore_success">已成功恢复 %1$d 张照片和标签！</string>
-    <string name="vault_webdav_success">已成功上传加密保险箱到 WebDAV！</string>
-    <string name="cd_bottom_nav">主导航</string>
+    <string name="vault_webdav_success">加密文件保险库已成功上传到 WebDAV！</string>
+    <string name="cd_bottom_nav">主要</string>
+
+    <!-- About / Sensifai -->
+    <string name="settings_about_title">关于</string>
+    <string name="powered_by_sensifai">由 Sensifai AI 提供支持</string>
+    <string name="sensifai_description">私有设备端 AI 计算机视觉技术。</string>
+    <string name="visit_sensifai">访问 sensifai.com</string>
+    <string name="app_version">版本 1.0.0</string>
 </resources>

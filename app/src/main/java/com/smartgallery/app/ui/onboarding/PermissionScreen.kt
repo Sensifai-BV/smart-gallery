@@ -200,7 +200,7 @@ fun PermissionScreen(
                 )
                 Spacer(Modifier.height(12.dp))
                 Text(
-                    text = stringResource(R.string.app_name),
+                    text = "${stringResource(R.string.app_name)} • ${stringResource(R.string.powered_by_sensifai)}",
                     style = GalleryTypography.FootnoteMedium,
                     color = colors.accent
                 )

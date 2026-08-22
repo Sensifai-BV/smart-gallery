@@ -232,6 +232,13 @@
     <string name="vault_upload">Téléverser</string>
     <string name="vault_export_success">Coffre chiffré créé avec succès !</string>
     <string name="vault_restore_success">%1$d photos et tags restaurés !</string>
-    <string name="vault_webdav_success">Coffre chiffré téléversé avec succès sur WebDAV !</string>
-    <string name="cd_bottom_nav">Principal</string>
+    <string name="vault_webdav_success">Coffre-fort chiffré téléversé avec succès sur WebDAV !</string>
+    <string name="cd_bottom_nav">Primaire</string>
+
+    <!-- About / Sensifai -->
+    <string name="settings_about_title">À propos</string>
+    <string name="powered_by_sensifai">Propulsé par Sensifai AI</string>
+    <string name="sensifai_description">Technologies de vision par ordinateur IA privées sur l\'appareil.</string>
+    <string name="visit_sensifai">Visiter sensifai.com</string>
+    <string name="app_version">Version 1.0.0</string>
 </resources>
