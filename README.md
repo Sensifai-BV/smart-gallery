@@ -123,8 +123,10 @@ Run by **SensifAI bvba** ([https://sensifai.com](https://sensifai.com)).
 
 This project was funded through the **NGI0 Discovery Fund**, a fund established by **NLnet** with financial support from the European Commission's Next Generation Internet programme, under the aegis of DG Communications Networks, Content and Technology under grant agreement No **825322**.
 
+* **Project Page on NLnet:** [https://nlnet.nl/project/SensifAI/](https://nlnet.nl/project/SensifAI/)
 * **NLnet Foundation:** [https://nlnet.nl](https://nlnet.nl)
-* **NGI Zero:** [https://nlnet.nl/discovery](https://nlnet.nl/discovery)
+* **NGI Zero Discovery:** [https://nlnet.nl/discovery](https://nlnet.nl/discovery)
+
 
 ---
 
