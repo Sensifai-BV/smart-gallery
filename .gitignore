@@ -18,4 +18,4 @@ app/schemas
 .artifacts/
 .artifacts
 release_apks/
-
+app/release/
