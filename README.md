@@ -14,13 +14,14 @@
 
 Download the signed APK release that best matches your Android device architecture:
 
-| Package | Architecture | Size | SHA-256 Checksum | Download |
-|---|---|---|---|---|
-| `SmartGallery-v1.0.0-arm64-v8a-release.apk` | **arm64-v8a** *(Recommended)* | 32.8 MB | `18bd538695094c017a26d55892c83be64b7ebecee9ec19f1330d4a01f5087c39` | [Download](https://github.com/Sensifai-BV/smart-gallery/releases/download/v1.0.0/SmartGallery-v1.0.0-arm64-v8a-release.apk) |
-| `SmartGallery-v1.0.0-universal-release.apk` | **Universal** *(All devices)* | 83.1 MB | `dd54a0fe1be0c85617e1825303e2a054850fa16e382b6539c2f382892f67bc3e` | [Download](https://github.com/Sensifai-BV/smart-gallery/releases/download/v1.0.0/SmartGallery-v1.0.0-universal-release.apk) |
-| `SmartGallery-v1.0.0-armeabi-v7a-release.apk` | **armeabi-v7a** *(32-bit)* | 23.6 MB | `6a65fc566de7374f33cd2e6046f5556e59f32966028a403b507921c8ac6f915a` | [Download](https://github.com/Sensifai-BV/smart-gallery/releases/download/v1.0.0/SmartGallery-v1.0.0-armeabi-v7a-release.apk) |
-| `SmartGallery-v1.0.0-x86_64-release.apk` | **x86_64** *(Emulators/PC)* | 35.9 MB | `c7b73c5ce64c39344d6f669634da8998664f5f667274e58a105c6c78d72ae0eb` | [Download](https://github.com/Sensifai-BV/smart-gallery/releases/download/v1.0.0/SmartGallery-v1.0.0-x86_64-release.apk) |
-| `SmartGallery-v1.0.0-universal-debug.apk` | **Universal Debug** | 102.0 MB | `24c1057dafcdbcbe9f8458ee959b76df29a84f1f021cb6f5b0354ef833246069` | [Download](https://github.com/Sensifai-BV/smart-gallery/releases/download/v1.0.0/SmartGallery-v1.0.0-universal-debug.apk) |
+| Package | Architecture | File Size | Download |
+|---|---|---|---|
+| `SmartGallery-v1.0.0-arm64-v8a-release.apk` | **arm64-v8a** *(Recommended for modern phones)* | 32.8 MB | [Download APK](https://github.com/Sensifai-BV/smart-gallery/releases/download/v1.0.0/SmartGallery-v1.0.0-arm64-v8a-release.apk) |
+| `SmartGallery-v1.0.0-universal-release.apk` | **Universal** *(Compatible with all devices)* | 83.1 MB | [Download APK](https://github.com/Sensifai-BV/smart-gallery/releases/download/v1.0.0/SmartGallery-v1.0.0-universal-release.apk) |
+| `SmartGallery-v1.0.0-armeabi-v7a-release.apk` | **armeabi-v7a** *(Older 32-bit devices)* | 23.6 MB | [Download APK](https://github.com/Sensifai-BV/smart-gallery/releases/download/v1.0.0/SmartGallery-v1.0.0-armeabi-v7a-release.apk) |
+| `SmartGallery-v1.0.0-x86_64-release.apk` | **x86_64** *(Emulators & ChromeOS)* | 35.9 MB | [Download APK](https://github.com/Sensifai-BV/smart-gallery/releases/download/v1.0.0/SmartGallery-v1.0.0-x86_64-release.apk) |
+| `SmartGallery-v1.0.0-universal-debug.apk` | **Universal Debug** *(Development & logs)* | 102.0 MB | [Download APK](https://github.com/Sensifai-BV/smart-gallery/releases/download/v1.0.0/SmartGallery-v1.0.0-universal-debug.apk) |
+
 
 ---
 
