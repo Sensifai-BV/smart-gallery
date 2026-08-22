@@ -29,7 +29,7 @@ class ModelDownloadManager(
     )
     companion object {
         private const val TAG = "ModelDownloadManager"
-        private const val BASE_CDN_URL = "https://github.com/Sensifai-BV/smart-gallery/releases/download/v1.0.0/"
+        private const val BASE_CDN_URL = "https://github.com/Sensifai-BV/smart-gallery/releases/download/AIModels/"
 
         val REQUIRED_MODELS = listOf(
             ModelSpec(
