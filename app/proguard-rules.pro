@@ -17,3 +17,9 @@
 -keep class dagger.hilt.** { *; }
 -keep class javax.inject.** { *; }
 -dontwarn org.bouncycastle.**
+-keep class kotlinx.serialization.** { *; }
+-keepclassmembers class * {
+    @kotlinx.serialization.Serializable <fields>;
+}
+-keep class com.smartgallery.app.domain.vault.** { *; }
+

@@ -17,3 +17,5 @@ app/schemas
 .kotlin
 .artifacts/
 .artifacts
+release_apks/
+
